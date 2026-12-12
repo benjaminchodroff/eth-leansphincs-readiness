@@ -1,0 +1,6 @@
+title: Ethereum leanSPHINCS signing readiness
+description: Research notes on post-quantum (leanSPHINCS, EIP-8141) signing readiness of wallets, custody, HSMs, cloud and MPC. Not advice.
+theme: jekyll-theme-primer
+markdown: kramdown
+kramdown:
+  input: GFM
