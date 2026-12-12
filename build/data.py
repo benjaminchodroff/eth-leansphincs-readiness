@@ -4,7 +4,7 @@
 
 AS_OF = "12 December 2026"
 
-# Code by the author, linked once public. None means not yet published.
+# Prototype code, linked once public. None means not yet published.
 PROTO = {
     "safe7": None,
     "one": None,
@@ -38,28 +38,6 @@ HARDWARE = [
              ],
              links=[BLOCKSTREAM], src=["r26", "r27", "r11"]),
     ]),
-    ("Blockstream", [
-        dict(model="Jade and Jade Plus", market="Current", status="notpossible", time="n/a",
-             note="Bitcoin and Liquid only. The hardware would be fast enough.",
-             fields=[
-                 ("Main chip", "ESP32, ESP32-S3 (Jade Plus), 240 MHz"),
-                 ("Secure element", "None (virtual secure element)"),
-                 ("Custom firmware", "Open source; retail units run only Blockstream-signed firmware"),
-                 ("Announced PQ features", "Used as a benchmark platform: SLH-DSA about 53 s per signature"),
-             ],
-             links=[BLOCKSTREAM], src=["r11", "r37"]),
-    ]),
-    ("Coinkite", [
-        dict(model="Coldcard Mk4 and Q", market="Current", status="notpossible", time="n/a",
-             note="Bitcoin-only firmware.",
-             fields=[
-                 ("Main chip", "STM32L4S5 (Mk4), Cortex-M4, 120 MHz; Q uses the same class of processor"),
-                 ("Secure element", "Two secure elements (ATECC608, DS28C36)"),
-                 ("Custom firmware", "Source available; Bitcoin-only"),
-                 ("Announced PQ features", "None for Ethereum"),
-             ],
-             links=[], src=["r28"]),
-    ]),
     ("Ellipal", [
         dict(model="Titan 2.0", market="Current", status="notimpl", time="Not estimated",
              note="Closed firmware; air-gapped QR transfer of a 7,740-byte signature. Vendor only.",
@@ -70,18 +48,6 @@ HARDWARE = [
                  ("Announced PQ features", "None found"),
              ],
              links=[], src=["r35"]),
-    ]),
-    ("Foundation", [
-        dict(model="Passport Prime", market="Current", status="notpossible", time="n/a",
-             note="Bitcoin-focused. Showed experimental post-quantum Bitcoin signing on 7 December 2026.",
-             other="Other PQ: Bitcoin demo",
-             fields=[
-                 ("Main chip", "Not checked"),
-                 ("Secure element", "Not checked"),
-                 ("Custom firmware", "Open source"),
-                 ("Announced PQ features", "Demonstrated experimental post-quantum Bitcoin signing on 7 December 2026 (not Ethereum)"),
-             ],
-             links=[("Coverage of the Bitcoin demo", "https://cryptobriefing.com/hardware-wallet-quantum-resistant-bitcoin-transactions/")], src=["r40"]),
     ]),
     ("Freedom Factory", [
         dict(model="PQ1", market="Announced 28 July 2026; shipping Q4 2026 per vendor", status="notimpl", time="Not published",
@@ -150,7 +116,7 @@ HARDWARE = [
     ]),
     ("Ledger", [
         dict(model="Nano X", market="Current", status="experimental", time="Unknown; likely similar to or slower than Nano S Plus",
-             note="A research app by the author runs leanSPHINCS frame signing on the Speculos emulator, in about 24.7 KB of the 28 KB app RAM. Nano X cannot sideload, so devices need a Ledger-distributed app.",
+             note="A research app runs leanSPHINCS frame signing on the Speculos emulator, in about 24.7 KB of the 28 KB app RAM. Nano X cannot sideload, so devices need a Ledger-distributed app.",
              fields=[
                  ("Main chip", "ST33J2M0 secure element (clock not published) plus STM32WB55 or WB35 MCU for Bluetooth and UI; 28 KB SRAM for apps"),
                  ("Secure element", "Apps run inside the secure element"),
@@ -251,7 +217,7 @@ HARDWARE = [
     ]),
     ("Trezor", [
         dict(model="Safe 7 (T3W1)", market="Current (launched October 2025)", status="experimental", time="21–27 s per transaction with a cache, plus 23–29 s for the first request after power-on",
-             note="A research prototype by the author signs leanSPHINCS frame transactions on a patched Safe 7 emulator, verified on a local devnet. Times are estimates from instruction counts.",
+             note="A research prototype signs leanSPHINCS frame transactions on a patched Safe 7 emulator, verified on a local devnet. Times are estimates from instruction counts.",
              other="Device PQ: SLH-DSA boot, ML-DSA attestation",
              fields=[
                  ("Main chip", "STM32U5G9 class, Cortex-M33, 160 MHz, up to 3 MB SRAM"),
@@ -298,7 +264,7 @@ HARDWARE = [
              ],
              links=[], src=["r2", "r7"]),
         dict(model="Model One", market="Sales ended 8 January 2026; security updates planned to at least 2036", status="experimental", time="28–35 s per signature with a cache",
-             note="A research prototype by the author runs on a patched Model One emulator: the legacy C firmware links a Rust signer, with about 6 KB peak signing stack. Trezor doubts future standards can be fully supported on this model.",
+             note="A research prototype runs on a patched Model One emulator: the legacy C firmware links a Rust signer, with about 6 KB peak signing stack. Trezor doubts future standards can be fully supported on this model.",
              fields=[
                  ("Main chip", "STM32F205RG, Cortex-M3, 120 MHz, 128 KB SRAM"),
                  ("Secure element", "None"),
@@ -416,7 +382,7 @@ CUSTODY = [
          note="Orchestrates MPC, HSM or TEE signing. Could route to an HSM or TEE that runs leanSPHINCS, but would need to add the scheme. Claims quantum-safe support without naming algorithms.",
          fields=[], src=["i20"]),
     dict(model="Fireblocks", status="notimpl", path="wrapper",
-         note="Phased PQ migration through end-2027; names both lattice and hash-based schemes, with an HSM or trusted-dealer path for the first stage. Shown ML-DSA-65 key rotation on NEAR mainnet with a software HSM.",
+         note="Plans PQ wallet signing through 2027 for lattice schemes and for hash-based schemes of the kind Ethereum is evaluating, and is researching PQ threshold schemes with results to be published. Has shown ML-DSA-65 key rotation on NEAR mainnet with a software HSM.",
          fields=[("Signing architecture", "MPC (MPC-CMP); external HSMs through Key Link"), ("P-256", "Not verified")],
          src=["i5", "i6", "i7"]),
     dict(model="Fordefi", status="notpossible", path="wrapper", note="MPC with the server share in AWS Nitro Enclaves. The enclave is already in the path, but no PQ work is announced.", fields=[], src=["i30"]),
@@ -470,26 +436,36 @@ HSM = [
 ]
 
 CLOUD = [
-    dict(model="AWS Nitro Enclaves", status="notimpl", path="custom",
-         note="Customer enclave images with KMS policies bound to enclave measurements; the standard pattern for enclave signers (Turnkey, Fordefi).", fields=[], src=["i77", "i21", "i30"]),
-    dict(model="Azure confidential computing (SGX, TDX, SEV-SNP VMs)", status="notimpl", path="custom",
-         note="Runs customer code; pairs with Key Vault Secure Key Release for seed custody.", fields=[], src=["i83", "i81"]),
-    dict(model="Google Cloud Confidential Space", status="notimpl", path="custom",
-         note="Cloud KMS can gate a seed to Confidential Space workloads, which run customer code.", fields=[], src=["i80"]),
-    dict(model="IBM Hyper Protect Virtual Servers", status="notimpl", path="custom",
-         note="Secure-execution VMs run customer code. The Crypto Express card itself cannot.", fields=[], src=["i27", "i84"]),
-    dict(model="AWS KMS", status="notpossible", path="wrapper",
-         note="ML-DSA only. Can wrap the leanSPHINCS seed and release it only to an attested Nitro enclave.", fields=[("Keys", "P-256 and secp256k1; ML-DSA-44, 65 and 87 since June 2025")], src=["i73", "i74", "i75", "i77"]),
-    dict(model="AWS CloudHSM", status="notpossible", path="wrapper", note="ML-DSA listed; no customer firmware code. Can store the seed as a secret; signing must run elsewhere.", fields=[], src=["i76"]),
-    dict(model="Azure Key Vault and Managed HSM", status="notpossible", path="wrapper",
-         note="No PQ key type (RSA, EC and AES only). Secure Key Release can release a key only to an attested confidential computing TEE.", fields=[], src=["i81", "i82"]),
-    dict(model="Google Cloud KMS", status="notpossible", path="wrapper",
-         note="ML-DSA and SLH-DSA-SHA2-128s, at the software protection level only. Can gate the seed to Confidential Space.", fields=[], src=["i78", "i79", "i80"]),
-    dict(model="Google Cloud HSM", status="notpossible", path="wrapper", note="No PQ at the HSM level.", fields=[], src=["i79"]),
-    dict(model="IBM Crypto Express 8S (CCA, EP11)", status="notpossible", path="wrapper", note="ML-DSA through CCA and EP11; no customer code in the card.", fields=[], src=["i84", "i85", "i86"]),
+    ("AWS", [
+        dict(model="CloudHSM", status="notpossible", path="wrapper", note="ML-DSA listed; no customer firmware code. Can store the seed as a secret; signing must run elsewhere.", fields=[], src=["i76"]),
+        dict(model="KMS", status="notpossible", path="wrapper",
+             note="ML-DSA only. Can wrap the leanSPHINCS seed and release it only to an attested Nitro enclave.", fields=[("Keys", "P-256 and secp256k1; ML-DSA-44, 65 and 87 since June 2025")], src=["i73", "i74", "i75", "i77"]),
+        dict(model="Nitro Enclaves", status="notimpl", path="custom",
+             note="Customer enclave images with KMS policies bound to enclave measurements; the standard pattern for enclave signers (Turnkey, Fordefi).", fields=[], src=["i77", "i21", "i30"]),
+    ]),
+    ("Google Cloud", [
+        dict(model="Cloud HSM", status="notpossible", path="wrapper", note="No PQ at the HSM level.", fields=[], src=["i79"]),
+        dict(model="Cloud KMS", status="notpossible", path="wrapper",
+             note="ML-DSA and SLH-DSA-SHA2-128s, at the software protection level only. Can gate the seed to Confidential Space.", fields=[], src=["i78", "i79", "i80"]),
+        dict(model="Confidential Space", status="notimpl", path="custom",
+             note="Runs customer code; Cloud KMS can release a seed only to Confidential Space workloads.", fields=[], src=["i80"]),
+    ]),
+    ("IBM", [
+        dict(model="Crypto Express 8S (CCA, EP11)", status="notpossible", path="wrapper", note="ML-DSA through CCA and EP11; no customer code in the card.", fields=[], src=["i84", "i85", "i86"]),
+        dict(model="Hyper Protect Virtual Servers", status="notimpl", path="custom",
+             note="Secure-execution VMs run customer code, so a signer can run beside the card.", fields=[], src=["i27", "i84"]),
+    ]),
+    ("Microsoft Azure", [
+        dict(model="Confidential computing (SGX, TDX, SEV-SNP VMs)", status="notimpl", path="custom",
+             note="Runs customer code; pairs with Key Vault Secure Key Release for seed custody.", fields=[], src=["i83", "i81"]),
+        dict(model="Key Vault and Managed HSM", status="notpossible", path="wrapper",
+             note="No PQ key type (RSA, EC and AES only). Secure Key Release can release a key only to an attested confidential computing TEE.", fields=[], src=["i81", "i82"]),
+    ]),
 ]
 
 MPC = [
+    dict(model="Fireblocks post-quantum threshold research", status="notimpl", path="none",
+         note="Fireblocks says it is conducting active research into post-quantum threshold schemes, with results to be published, and is building signing for hash-based schemes of the kind Ethereum is evaluating. No construction is public yet.", fields=[], src=["i5", "i6"]),
     dict(model="Aker (ePrint 2026/2899)", status="notimpl", path="none",
          note="Two-party SLH-DSA with an unmodified FIPS 205 verifier: about 2 s online signing between two GPU servers. The closest published work, but SHAKE-based and partly stateful.", fields=[], src=["i45"]),
     dict(model="PRAWNS (ePrint 2026/2142)", status="notimpl", path="none",
@@ -505,7 +481,7 @@ MPC = [
          note="Proves that efficient fully distributed threshold signing of XMSS and SLH-DSA must evaluate the hash as a circuit inside MPC.", fields=[], src=["i44"]),
     dict(model="Haystack (Kelsey, Lang, Lucks)", status="notpossible", path="none", note="Threshold LMS and XMSS with a trusted setup; stateful schemes only.", fields=[], src=["i49"]),
     dict(model="Coinbase cb-mpc", status="notpossible", path="none", note="Open-source ECDSA, EdDSA and Schnorr MPC; no PQ code.", fields=[], src=["i14", "i11"]),
-    dict(model="Fireblocks MPC-CMP", status="notpossible", path="none", note="ECDSA and EdDSA threshold; PQ threshold research pending.", fields=[], src=["i5"]),
+    dict(model="Fireblocks MPC-CMP", status="notpossible", path="none", note="Current ECDSA and EdDSA threshold protocol.", fields=[], src=["i5"]),
     dict(model="Lattice threshold ML-DSA (Mithril, Quorus, masked ML-DSA)", status="notpossible", path="none",
          note="Produce standard ML-DSA signatures. They help chains that verify ML-DSA, not an account whose PQ verifier is leanSPHINCS.", fields=[], src=["i40", "i41", "i42"]),
     dict(model="Lit Protocol, Sepior and Blockdaemon, Zengo, Safeheron", status="notpossible", path="none",

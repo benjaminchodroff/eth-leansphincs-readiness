@@ -24,11 +24,16 @@ def read_sources(path):
     return out
 
 
+USED = set(re.findall(r'"([ri]\d+)"', open(os.path.join(ROOT, "build", "data.py")).read()))
+for grp in re.findall(r"\{([ri]\d+(?:,[ri]\d+)*)\}", open(os.path.abspath(__file__)).read()):
+    USED.update(grp.split(","))
 SOURCES = []
 KEY = {}
 by_url = {}
 for prefix, path in (("r", "retail.md"), ("i", "institutional.md")):
     for n, line in sorted(read_sources(path).items()):
+        if prefix + str(n) not in USED:
+            continue
         urls = re.findall(r"https?://[^\s;,]+[^\s;,.]", line)
         desc = line.split("http")[0].rstrip(" .;,")
         desc = re.sub(r"\s*(and|;|also)\s*$", "", desc).rstrip(" .;,")
@@ -154,19 +159,19 @@ S = prose  # shorthand
 
 summary = [
     ("No vendor ships it yet.", "No wallet, custodian, HSM or cloud key service signs leanSPHINCS today. Products that ship SLH-DSA use the FIPS 205 parameter sets, which cannot produce leanSPHINCS signatures. {i56,i63,i79}"),
-    ("Hardware wallets can, slowly.", "Hash-based signing takes tens of seconds on current hardware wallets. Blockstream measured the related SLH-DSA at about 53 to 120 s per signature across devices. {r11} Memory is rarely the limit; speed, where the seed is held and whether the vendor ships the firmware or app are."),
-    ("Three research prototypes run on emulators.", "The author has run leanSPHINCS frame signing on emulated Trezor Safe 7, Trezor Model One and Ledger Nano X firmware, verified on a local devnet. Software demos exist from Nethereum and EqualFlow. {r44,r45}"),
-    ("MPC does not carry over.", "Efficient threshold signing of SPHINCS-type schemes is an open research problem with a proven efficiency barrier. {i44} Practical institutional paths are multisig of several PQ keys, seed shares rebuilt inside an enclave or HSM, or a leanSPHINCS signature paired with an existing approval key."),
+    ("Hardware wallets can, slowly.", "Hash-based signing takes tens of seconds on current hardware wallets. Blockstream measured the related SLH-DSA at about 65 to 120 s per signature on Trezor, BitBox and Ledger devices. {r11} Memory is rarely the limit; speed, where the seed is held and whether the vendor ships the firmware or app are."),
+    ("Three research prototypes run on emulators.", "leanSPHINCS frame signing has run on emulated Trezor Safe 7, Trezor Model One and Ledger Nano X firmware, verified on a local devnet. Software demos exist from Nethereum and EqualFlow. {r44,r45}"),
+    ("MPC does not carry over yet.", "Efficient threshold signing of SPHINCS-type schemes is an open research problem with a proven efficiency barrier, though vendors such as Fireblocks say they are researching new post-quantum threshold schemes. {i44,i5} Practical institutional paths are multisig of several PQ keys, seed shares rebuilt inside an enclave or HSM, or a leanSPHINCS signature paired with an existing approval key."),
     ("The specifications are still moving.", "The EIP-8141 text lists a 36-byte public key and a 5,646-byte signature, while the hegota-devnet-0 client verifies a 32-byte key and a 7,740-byte signature (leanVM commit f26be5b1). {r41,i1} This page assumes the devnet profile; the conclusions do not depend on it."),
 ]
 summary_html = "".join(f"<p><strong>{e(a)}</strong> {S(b)}</p>" for a, b in summary)
 
 hw_notes = [
     ("Where the seed lives decides the work.", "Designs that sign on the MCU (Trezor, BitBox02, KeepKey, likely Keystone) can derive the PQ key from the BIP-39 seed in firmware. Ledger apps run inside the secure element, so derivation is available to apps, but the secure element is slow. Designs that keep keys in a separate secure element or JavaCard (Keycard Shell, OneKey Pro, Tangem) need the secure element vendor or applet to derive the PQ key, release it to the MCU, or compute the signature itself. {r30,r34}"),
-    ("Who can load code.", "Trezor Safe 3, 5 and 7 accept custom firmware only after an irreversible bootloader unlock that permanently loses the attestation key. {r5} Model One and Model T accept unofficial firmware with a device wipe. {r6} Ledger Nano S Plus, Stax and Flex allow development sideloading; Nano X does not. {r17} BitBox02, Keystone, Keycard Shell, Jade and Lattice1 run vendor-signed firmware only on retail units. {r24,r27,r31,r37} In practice every device needs a vendor release for real users."),
+    ("Who can load code.", "Trezor Safe 3, 5 and 7 accept custom firmware only after an irreversible bootloader unlock that permanently loses the attestation key. {r5} Model One and Model T accept unofficial firmware with a device wipe. {r6} Ledger Nano S Plus, Stax and Flex allow development sideloading; Nano X does not. {r17} BitBox02, Keystone, Keycard Shell and Lattice1 run vendor-signed firmware only on retail units. {r24,r27,r31} In practice every device needs a vendor release for real users."),
     ("Device features are not transaction signing.", "Trezor Safe 7 uses SLH-DSA-128 (hybrid with Ed25519) for boot and firmware verification and ML-DSA-44 for attestation, and states that PQ firmware updates do not exist yet. {r1} Ledger's June 2026 SDK adds experimental ML-DSA and ML-KEM that apps can call, with hardened versions and the Atom accelerator planned for 2027. {r12,r13,r14} Neither vendor has announced PQ transaction signing for Ethereum."),
     ("Clear signing is missing everywhere.", "No hardware wallet firmware or companion app parses or displays type 0x06 frame transactions today. Each would need a new parser, a review flow and a way to stream a 7,740-byte signature out; QR-based air-gapped devices need multi-frame QR."),
-    ("How signing times were estimated.", "The estimates scale the author's measurement on a Cortex-M33 (QEMU instruction count, optimized pure Rust, bit-interleaved 32-bit Keccak): one signature with a cached top tree costs about 2.8 to 3.0 billion instructions (about 242,000 Keccak permutations), and about 5.9 billion without the cache. They assume 1.2 to 1.5 cycles per instruction on Cortex-M3, M4 and M33 class cores and scale by clock. Building the cache costs about the same again once per power-on. Transfer and confirmation time are excluded. Blockstream's benchmark is a check on the ratios between devices. {r11}"),
+    ("How signing times were estimated.", "The estimates scale a measurement on a Cortex-M33 (QEMU instruction count, optimized pure Rust, bit-interleaved 32-bit Keccak): one signature with a cached top tree costs about 2.8 to 3.0 billion instructions (about 242,000 Keccak permutations), and about 5.9 billion without the cache. They assume 1.2 to 1.5 cycles per instruction on Cortex-M3, M4 and M33 class cores and scale by clock. Building the cache costs about the same again once per power-on. Transfer and confirmation time are excluded. Blockstream's benchmark is a check on the ratios between devices. {r11}"),
 ]
 
 patterns = [
@@ -208,17 +213,18 @@ a:hover{text-decoration-color:var(--ink)}
 .wrap{max-width:1180px;margin:0 auto;padding:0 32px}
 .prose{max-width:34em}
 .prose p{font-size:19px;line-height:1.55;margin:0 0 .9em}
-header.band{background:var(--basalt);color:var(--cream);padding:48px 0 40px}
+header.band{background:var(--basalt);color:var(--cream);padding:28px 0 26px}
 header.band a{color:var(--cream)}
-header h1{font:400 46px/1.1 var(--serif);margin:0 0 16px;max-width:18em;letter-spacing:-.01em}
-header .lede{font-size:19px;line-height:1.55;max-width:34em;margin:0;color:var(--cream)}
-header .meta{font-size:13px;margin-top:16px;color:#C9C5BC}
+header h1{font:400 34px/1.15 var(--serif);margin:0 0 6px;letter-spacing:-.01em}
+header .lede{font-size:16px;line-height:1.45;max-width:40em;margin:0;color:var(--cream)}
+header .meta{font-size:13px;margin:6px 0 0;color:#C9C5BC}
 nav.top{position:sticky;top:0;z-index:5;background:var(--cream);border-bottom:1px solid var(--hair)}
 nav.top ul{list-style:none;margin:0;padding:0 32px;display:flex;gap:4px;max-width:1180px;margin:0 auto;overflow-x:auto;scrollbar-width:none}
 nav.top ul::-webkit-scrollbar{display:none}
 nav.top a{display:block;padding:14px 12px;font-size:15px;white-space:nowrap;text-decoration:none;min-height:44px}
 nav.top a:hover{text-decoration:underline}
-.disclaimer{border-left:2px solid var(--ink);padding:4px 0 4px 20px;margin:28px 0 8px;max-width:46em;font-size:15px;color:var(--ink)}
+.disclaimer{margin:16px 0 0;font-size:13px;color:var(--sec)}
+.disclaimer strong{color:var(--ink)}
 .disclaimer strong{font-weight:600}
 section.part{padding:40px 0 8px;border-top:1px solid var(--hair);margin-top:32px}
 section.part:first-of-type{border-top:0}
@@ -311,9 +317,10 @@ footer a{color:var(--sec)}
 @media (max-width:820px){
  .wrap{padding:0 20px}
  nav.top ul{padding:0 8px}
- header.band{padding:48px 0 40px}
+ header.band{padding:20px 0 18px}
  header h1{font-size:28px}
- header .lede,.prose p{font-size:16px}
+ header .lede{font-size:15px}
+ .prose p{font-size:16px}
  h2{font-size:28px}
  h3.brand{font-size:19px}
  section.part{padding-top:40px;margin-top:32px}
@@ -329,7 +336,6 @@ footer a{color:var(--sec)}
  .body{grid-template-columns:1fr;gap:8px}
  .body dl{grid-template-columns:1fr;gap:0}
  .body dt{margin-top:8px}
- .disclaimer{margin-top:28px}
 }
 @media (prefers-reduced-motion:reduce){.chev::after{transition:none}}
 @media print{nav.top,.tools,.chev{display:none}details>*{display:revert}}
@@ -375,17 +381,17 @@ page = f"""<!DOCTYPE html>
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Ethereum leanSPHINCS signing readiness</title>
+<title>Ethereum leanSPHINCS readiness</title>
 <meta name="description" content="Research notes on whether wallets, custodians, HSMs, cloud key services and MPC can sign post-quantum Ethereum transactions with leanSPHINCS (EIP-8141). Not advice.">
-<meta property="og:title" content="Ethereum leanSPHINCS signing readiness">
-<meta property="og:description" content="Which wallets and signing systems could sign post-quantum Ethereum transactions with leanSPHINCS, and what it would take. Research notes as of {e(D.AS_OF)}.">
+<meta property="og:title" content="Ethereum leanSPHINCS readiness">
+<meta property="og:description" content="Which signing systems are PQAI ready for Ethereum. Research notes as of {e(D.AS_OF)}.">
 <style>{CSS}</style>
 </head>
 <body>
 <header class="band"><div class="wrap">
-<h1>Ethereum leanSPHINCS signing readiness</h1>
-<p class="lede">Which wallets and signing systems could sign post-quantum Ethereum transactions, and what it would take. leanSPHINCS is the stateless, Keccak-based hash signature carried in EIP-8141 frame transactions; EIP-7851 then switches off the account's ECDSA key.</p>
-<p class="meta">As of {e(D.AS_OF)}. Research notes by Benjamin Evans Chodroff.</p>
+<h1>Ethereum leanSPHINCS readiness</h1>
+<p class="lede">Which signing systems are PQAI ready for Ethereum</p>
+<p class="meta">As of {e(D.AS_OF)}</p>
 </div></header>
 <nav class="top" aria-label="Sections"><ul>
 <li><a href="#summary">Summary</a></li>
@@ -398,10 +404,10 @@ page = f"""<!DOCTYPE html>
 <li><a href="#sources">Sources</a></li>
 </ul></nav>
 <main class="wrap">
-<p class="disclaimer"><strong>Research notes, not advice.</strong> {e(DISCLAIMER[len("Research notes, not advice. "):])}</p>
+<p class="disclaimer"><strong>Research notes, not advice.</strong> Some claims are unverified; prototype code is experimental and not security reviewed.</p>
 
 <section class="part" id="summary">
-<h2>Summary as of {e(D.AS_OF)}</h2>
+<h2>Summary</h2>
 <div class="prose summary">{summary_html}</div>
 </section>
 
@@ -444,13 +450,14 @@ page = f"""<!DOCTYPE html>
 
 <section class="part" id="cloud">
 <h2>Cloud key services and confidential computing</h2>
-<p class="intro">Cloud key services offer ML-DSA at most. Confidential computing can run a customer's own leanSPHINCS signer, with the key service releasing the seed only to an attested workload.</p>
-<div class="sticky-cols">{head_row("inst")}</div>{group("Cloud services", D.CLOUD, "inst")}
+<p class="intro">Grouped by provider, A to Z. Cloud key services offer ML-DSA at most. Confidential computing can run a customer's own leanSPHINCS signer, with the key service releasing the seed only to an attested workload.</p>
+<div class="sticky-cols">{head_row("inst")}</div>{"".join(group(t, items, "inst", "service") for t, items in D.CLOUD)}
 </section>
 
 <section class="part" id="mpc">
 <h2>MPC and threshold research</h2>
-<p class="intro">Threshold ECDSA and Schnorr work because signature shares combine linearly. Hash-based signatures have no such structure, so threshold leanSPHINCS would mean generic MPC over a few hundred thousand Keccak permutations per signature. {S("{i15,i36,i44}")}</p>
+<p class="intro">Threshold ECDSA and Schnorr work because signature shares combine linearly. Hash-based signatures have no such structure, so threshold leanSPHINCS would mean generic MPC over a few hundred thousand Keccak permutations per signature.{S("{i15,i36,i44}")}</p>
+<p class="intro"><strong>Not possible applies to the schemes listed here, not to MPC as a whole.</strong> Vendors are working on new protocols: Fireblocks says it is conducting active research into post-quantum threshold schemes, with results to be published, and that its signing work covers hash-based schemes of the kind Ethereum is evaluating.{S("{i5,i6}")} Silence Laboratories lists SPHINCS for design partners without public detail.{S("{i34}")} Until a construction is published and reviewed, treat these as research, not products.</p>
 <div class="sticky-cols">{head_row("inst")}</div>{group("Vendors and research", D.MPC, "inst")}
 </section>
 
