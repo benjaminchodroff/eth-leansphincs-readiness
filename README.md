@@ -7,7 +7,8 @@ Ethereum transactions with leanSPHINCS (EIP-8141 frame transactions, EIP-7851).
 
 Read it as a page: https://benjaminchodroff.github.io/eth-leansphincs-readiness/
 
-- [retail.md](retail.md): retail hardware and software wallets
-- [institutional.md](institutional.md): custody, HSM, hyperscalers, MPC
+- [retail.md](retail.md): full notes on retail hardware and software wallets
+- [institutional.md](institutional.md): full notes on custody, HSMs, cloud and MPC
+- `index.html` is generated: edit `build/data.py` (statuses, notes, links) and run `python3 build/build.py`. Source numbers are read from the source lists in the two Markdown files.
 
 Text licensed under CC BY 4.0 (see [LICENSE](LICENSE)). Copyright (c) 2026 Benjamin Evans Chodroff.

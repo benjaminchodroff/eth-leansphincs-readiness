@@ -1,0 +1,477 @@
+#!/usr/bin/env python3
+"""Build index.html from build/data.py and the source lists in retail.md and institutional.md."""
+import html
+import os
+import re
+import sys
+from urllib.parse import urlparse
+
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+sys.path.insert(0, os.path.join(ROOT, "build"))
+import data as D  # noqa: E402
+
+REPO = "https://github.com/benjaminchodroff/eth-leansphincs-readiness"
+e = html.escape
+
+
+# Sources: one merged, numbered list, retail first, deduplicated by first URL.
+def read_sources(path):
+    text = open(os.path.join(ROOT, path)).read()
+    block = text.split("## Sources", 1)[1]
+    out = {}
+    for m in re.finditer(r"^(\d+)\. (.+)$", block, re.M):
+        out[int(m.group(1))] = m.group(2).strip()
+    return out
+
+
+SOURCES = []
+KEY = {}
+by_url = {}
+for prefix, path in (("r", "retail.md"), ("i", "institutional.md")):
+    for n, line in sorted(read_sources(path).items()):
+        urls = re.findall(r"https?://[^\s;,]+[^\s;,.]", line)
+        desc = line.split("http")[0].rstrip(" .;,")
+        desc = re.sub(r"\s*(and|;|also)\s*$", "", desc).rstrip(" .;,")
+        k = urls[0] if urls else desc
+        if k in by_url:
+            KEY[prefix + str(n)] = by_url[k]
+            continue
+        SOURCES.append((desc, urls))
+        by_url[k] = len(SOURCES)
+        KEY[prefix + str(n)] = len(SOURCES)
+
+
+def host(u):
+    h = urlparse(u).netloc
+    return h[4:] if h.startswith("www.") else h
+
+
+def tidy(s):
+    s = s.replace("`", "")
+    return s
+
+
+def source_item(i, anchor=False):
+    desc, urls = SOURCES[i - 1]
+    links = ", ".join(f'<a href="{e(u)}">{e(host(u))}</a>' for u in urls)
+    idattr = f' id="s{i}"' if anchor else ""
+    return f'<li{idattr} value="{i}">{e(tidy(desc))}. {links}</li>'
+
+
+def cite(keys):
+    nums = sorted({KEY[k] for k in keys if k in KEY})
+    return "".join(f'<a class="cite" href="#s{n}" aria-label="Source {n}">{n}</a>' for n in nums)
+
+
+def prose(s):
+    """Escape text and turn {r11,i5} markers into citation links."""
+    out = []
+    pos = 0
+    s = re.sub(r"\s+(\{[ri]\d)", r"\1", s)
+    for m in re.finditer(r"\{([ri]\d+(?:,[ri]\d+)*)\}", s):
+        out.append(e(s[pos:m.start()]))
+        out.append(f'<span class="cites">{cite(m.group(1).split(","))}</span>')
+        pos = m.end()
+    out.append(e(s[pos:]))
+    return "".join(out)
+
+
+LABELS = {k: name for k, name, _ in D.LEGEND}
+
+
+def chip(status):
+    return f'<span class="chip {status}"><i aria-hidden="true"></i>{LABELS[status]}</span>'
+
+
+def row(item, kind):
+    status = item["status"]
+    sub = item.get("market", "")
+    if sub == "Current":
+        sub = ""
+    tags = []
+    if item.get("other"):
+        tags.append(f'<span class="tag">{e(item["other"])}</span>')
+    if kind == "inst" and item.get("path") and item["path"] != "none":
+        tags.append(f'<span class="tag">{e(D.PATHS[item["path"]])}</span>')
+    has_links = bool(item.get("links"))
+    if any(not l[0].startswith("Blockstream") for l in item.get("links", [])):
+        tags.append('<span class="tag link">Demo or code linked</span>')
+    time_cell = ""
+    if kind == "hw":
+        time_cell = f'<span class="time"><span class="mlabel">Estimated signing time: </span>{e(item["time"])}</span>'
+    body = []
+    if item.get("fields"):
+        body.append("<dl>" + "".join(f"<dt>{e(a)}</dt><dd>{e(tidy(b))}</dd>" for a, b in item["fields"]) + "</dl>")
+    if has_links:
+        body.append('<div class="links"><p class="h">Demos and code</p><ul>' + "".join(
+            f'<li><a href="{e(u)}">{e(t)}</a> <span class="host">{e(host(u))}</span></li>' for t, u in item["links"]) + "</ul></div>")
+    srcs = sorted({KEY[k] for k in item.get("src", []) if k in KEY})
+    if srcs:
+        body.append(f'<details class="src"><summary>Sources ({len(srcs)})</summary><ol>'
+                    + "".join(source_item(n) for n in srcs) + "</ol></details>")
+    if not body:
+        body.append('<p class="none">No further detail was found in public sources.</p>')
+    sub_html = f"<small>{e(sub)}</small>" if sub else ""
+    return f'''<details class="row" data-status="{status}">
+<summary><span class="name">{e(item["model"])}{sub_html}</span><span class="st">{chip(status)}</span>{time_cell}<span class="note">{e(tidy(item["note"]))}{"<span class='tags'>" + "".join(tags) + "</span>" if tags else ""}</span><span class="chev" aria-hidden="true"></span></summary>
+<div class="body">{"".join(body)}</div>
+</details>'''
+
+
+def head_row(kind):
+    if kind == "hw":
+        cols = ["Model", "leanSPHINCS", "Estimated signing time", "Notes"]
+    else:
+        cols = ["Name", "leanSPHINCS", "Notes"]
+    return f'<div class="cols {kind}" aria-hidden="true">' + "".join(f"<span>{c}</span>" for c in cols) + "</div>"
+
+
+def group(title, items, kind, count_word=None):
+    n = len(items)
+    count = f'<span class="count">{n} {count_word}s</span>' if count_word and n > 1 else ""
+    return (f'<section class="group" data-group><h3 class="brand">{e(title)}{count}</h3>'
+            f'<div class="rows {kind}">' + "".join(row(i, kind) for i in items) + "</div></section>")
+
+
+def counts(items):
+    c = {k: 0 for k, _, _ in D.LEGEND}
+    for i in items:
+        c[i["status"]] += 1
+    return c
+
+
+hw_items = [i for _, fam in D.HARDWARE for i in fam]
+hw_counts = counts(hw_items)
+
+legend = "".join(
+    f'<li><button type="button" class="filter" data-filter="{k}" aria-pressed="false">{chip(k)}</button>'
+    f'<span class="def">{e(d)}</span></li>' for k, _, d in D.LEGEND)
+
+hardware = "".join(group(brand, fam, "hw", "model") for brand, fam in D.HARDWARE)
+software = "".join(group(t, items, "sw") for t, items in D.SOFTWARE)
+
+S = prose  # shorthand
+
+summary = [
+    ("No vendor ships it yet.", "No wallet, custodian, HSM or cloud key service signs leanSPHINCS today. Products that ship SLH-DSA use the FIPS 205 parameter sets, which cannot produce leanSPHINCS signatures. {i56,i63,i79}"),
+    ("Hardware wallets can, slowly.", "Hash-based signing takes tens of seconds on current hardware wallets. Blockstream measured the related SLH-DSA at about 53 to 120 s per signature across devices. {r11} Memory is rarely the limit; speed, where the seed is held and whether the vendor ships the firmware or app are."),
+    ("Three research prototypes run on emulators.", "The author has run leanSPHINCS frame signing on emulated Trezor Safe 7, Trezor Model One and Ledger Nano X firmware, verified on a local devnet. Software demos exist from Nethereum and EqualFlow. {r44,r45}"),
+    ("MPC does not carry over.", "Efficient threshold signing of SPHINCS-type schemes is an open research problem with a proven efficiency barrier. {i44} Practical institutional paths are multisig of several PQ keys, seed shares rebuilt inside an enclave or HSM, or a leanSPHINCS signature paired with an existing approval key."),
+    ("The specifications are still moving.", "The EIP-8141 text lists a 36-byte public key and a 5,646-byte signature, while the hegota-devnet-0 client verifies a 32-byte key and a 7,740-byte signature (leanVM commit f26be5b1). {r41,i1} This page assumes the devnet profile; the conclusions do not depend on it."),
+]
+summary_html = "".join(f"<p><strong>{e(a)}</strong> {S(b)}</p>" for a, b in summary)
+
+hw_notes = [
+    ("Where the seed lives decides the work.", "Designs that sign on the MCU (Trezor, BitBox02, KeepKey, likely Keystone) can derive the PQ key from the BIP-39 seed in firmware. Ledger apps run inside the secure element, so derivation is available to apps, but the secure element is slow. Designs that keep keys in a separate secure element or JavaCard (Keycard Shell, OneKey Pro, Tangem) need the secure element vendor or applet to derive the PQ key, release it to the MCU, or compute the signature itself. {r30,r34}"),
+    ("Who can load code.", "Trezor Safe 3, 5 and 7 accept custom firmware only after an irreversible bootloader unlock that permanently loses the attestation key. {r5} Model One and Model T accept unofficial firmware with a device wipe. {r6} Ledger Nano S Plus, Stax and Flex allow development sideloading; Nano X does not. {r17} BitBox02, Keystone, Keycard Shell, Jade and Lattice1 run vendor-signed firmware only on retail units. {r24,r27,r31,r37} In practice every device needs a vendor release for real users."),
+    ("Device features are not transaction signing.", "Trezor Safe 7 uses SLH-DSA-128 (hybrid with Ed25519) for boot and firmware verification and ML-DSA-44 for attestation, and states that PQ firmware updates do not exist yet. {r1} Ledger's June 2026 SDK adds experimental ML-DSA and ML-KEM that apps can call, with hardened versions and the Atom accelerator planned for 2027. {r12,r13,r14} Neither vendor has announced PQ transaction signing for Ethereum."),
+    ("Clear signing is missing everywhere.", "No hardware wallet firmware or companion app parses or displays type 0x06 frame transactions today. Each would need a new parser, a review flow and a way to stream a 7,740-byte signature out; QR-based air-gapped devices need multi-frame QR."),
+    ("How signing times were estimated.", "The estimates scale the author's measurement on a Cortex-M33 (QEMU instruction count, optimized pure Rust, bit-interleaved 32-bit Keccak): one signature with a cached top tree costs about 2.8 to 3.0 billion instructions (about 242,000 Keccak permutations), and about 5.9 billion without the cache. They assume 1.2 to 1.5 cycles per instruction on Cortex-M3, M4 and M33 class cores and scale by clock. Building the cache costs about the same again once per power-on. Transfer and confirmation time are excluded. Blockstream's benchmark is a check on the ratios between devices. {r11}"),
+]
+
+patterns = [
+    ("Onchain multisig of several PQ keys.", "Several independent leanSPHINCS keys, each in a different custody domain, all verified in EIP-8141 VERIFY frames or a smart account policy. The EIP-8141 draft already expects threshold checks that count each signer once. Cost: one 7,740-byte signature per signer, and the threshold is visible onchain. {i1}"),
+    ("Seed secret sharing, rebuilt inside an enclave or HSM.", "The seed is Shamir-shared. Shares are released under quorum approval into an attested enclave (Nitro, confidential VM, Hyper Protect) or an HSM with custom code, which signs and wipes. Privy already runs this pattern for classical keys, and Coinbase describes it as its fallback for schemes that are not MPC-friendly. The key exists in full inside one boundary for a short time, so security rests on that boundary. {i22,i11}"),
+    ("Hybrid policy.", "Require a leanSPHINCS signature plus a custodian's existing secp256k1, P-256 or ML-DSA approval in the same validation logic. Forging still requires breaking leanSPHINCS, and the custodian keeps its policy control. The non-PQ leg adds governance, not quantum security."),
+    ("Threshold authorization layers.", "Separate quorum approval from the chain signature. This needs programmable verification on the asset path, which EIP-8141 provides. {i48,i1}"),
+]
+
+inst_notes = [
+    ("Why standard HSM APIs are not enough.", "leanSPHINCS signing derives one-time secret values from the seed with a keyed hash and then iterates hash chains on them. Driving this through PKCS#11 digest calls would either expose the seed or derived secrets outside the boundary, or need hundreds of thousands of round trips per signature. It has to run as code inside the boundary."),
+    ("Keccak-256 is not SHA3-256.", "The padding differs, so SHA-3 support alone does not help. Keccak-256 as a native HSM mechanism is rare: Thales Luna has CKM_KECCAK_256 (not FIPS-approved) and Securosys lists Keccak. Custom code can carry its own Keccak. {i52,i65}"),
+    ("Performance estimate (not measured).", "A Keccak-f[1600] permutation costs very roughly 1,000 cycles in optimized scalar code on a server core. At 250,000 to 500,000 permutations that is about 0.1 to 0.2 seconds per signature on one core. Embedded HSM processors are slower and vendors rarely publish their specifications, so sub-second to several seconds per signature should be assumed until measured."),
+    ("Claims not verified.", "Fireblocks P-256 support; Turnkey P-256 wallet keys; Privy's enclave platform. Completion of FIPS 140-3 validation for the PQ firmware of Entrust nShield 5, Thales Luna 7.9, AWS CloudHSM, Marvell LS2 and IBM CEX8S. Keccak or SHA-3 on Utimaco, Marvell, YubiHSM, Crypto4A and Futurex. Silence Labs' SPHINCS claim; Project Eleven's Strongpoint scheme list; the Paxos timeline; Gemini's December 2026 post; Zodia's architecture."),
+]
+
+
+def notes_block(title, items, open_=False):
+    inner = "".join(f"<p><strong>{e(a)}</strong> {S(b)}</p>" for a, b in items)
+    return f'<details class="notes"{" open" if open_ else ""}><summary>{e(title)}</summary><div class="prose">{inner}</div></details>'
+
+
+all_sources = "".join(source_item(i, True) for i in range(1, len(SOURCES) + 1))
+
+DISCLAIMER = ("Research notes, not advice. Compiled from public sources as of " + D.AS_OF + ", with estimates marked as such. "
+              "Vendor capabilities change quickly and some claims could not be verified. Not investment, security or procurement advice. "
+              "Prototype code referred to here is experimental, not for production use and has not been security reviewed.")
+
+CSS = r"""
+:root{--cream:#F2EFE9;--ink:#14130F;--sec:#615F5A;--hair:#DFDBD2;--basalt:#111110;
+--serif:"Tiempos Text",Georgia,"Times New Roman",serif;
+--sans:"Timeless Sans",-apple-system,BlinkMacSystemFont,"Segoe UI","Helvetica Neue",Arial,sans-serif}
+*{box-sizing:border-box}
+html{-webkit-text-size-adjust:100%;scroll-padding-top:64px}
+body{margin:0;background:var(--cream);color:var(--ink);font:16px/1.5 var(--sans);overflow-x:hidden}
+a{color:var(--ink);text-decoration-color:var(--sec);text-underline-offset:2px}
+a:hover{text-decoration-color:var(--ink)}
+:focus-visible{outline:2px solid var(--ink);outline-offset:2px}
+.wrap{max-width:1180px;margin:0 auto;padding:0 32px}
+.prose{max-width:34em}
+.prose p{font-size:19px;line-height:1.55;margin:0 0 .9em}
+header.band{background:var(--basalt);color:var(--cream);padding:48px 0 40px}
+header.band a{color:var(--cream)}
+header h1{font:400 46px/1.1 var(--serif);margin:0 0 16px;max-width:18em;letter-spacing:-.01em}
+header .lede{font-size:19px;line-height:1.55;max-width:34em;margin:0;color:var(--cream)}
+header .meta{font-size:13px;margin-top:16px;color:#C9C5BC}
+nav.top{position:sticky;top:0;z-index:5;background:var(--cream);border-bottom:1px solid var(--hair)}
+nav.top ul{list-style:none;margin:0;padding:0 32px;display:flex;gap:4px;max-width:1180px;margin:0 auto;overflow-x:auto;scrollbar-width:none}
+nav.top ul::-webkit-scrollbar{display:none}
+nav.top a{display:block;padding:14px 12px;font-size:15px;white-space:nowrap;text-decoration:none;min-height:44px}
+nav.top a:hover{text-decoration:underline}
+.disclaimer{border-left:2px solid var(--ink);padding:4px 0 4px 20px;margin:28px 0 8px;max-width:46em;font-size:15px;color:var(--ink)}
+.disclaimer strong{font-weight:600}
+section.part{padding:40px 0 8px;border-top:1px solid var(--hair);margin-top:32px}
+section.part:first-of-type{border-top:0}
+h2{font:400 34px/1.15 var(--serif);margin:0 0 16px}
+h3.brand{font:400 19px/1.2 var(--serif);margin:0;padding:18px 0 6px;display:flex;align-items:baseline;gap:10px;border-bottom:1px solid var(--ink)}
+.sticky-cols{position:sticky;top:48px;z-index:3;background:var(--cream)}
+.patterns-h{font:400 23px/1.2 var(--serif);margin:36px 0 8px}
+h3.brand .count{font:13px var(--sans);color:var(--sec)}
+.intro{font-size:16px;color:var(--ink);max-width:46em;margin:0 0 8px}
+strong{font-weight:600}
+/* legend and filters */
+.legend{list-style:none;padding:0;margin:16px 0 8px;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px 28px}
+.legend li{flex-direction:column;gap:2px!important}
+.legend .def{padding-top:0!important;font-size:13px!important;color:var(--sec)!important}
+.legend li{display:flex;gap:14px;align-items:flex-start}
+.legend .def{font-size:15px;color:var(--ink);padding-top:9px}
+.filter{background:none;border:0;padding:4px;margin:0;cursor:pointer;border-radius:999px;min-height:44px;display:flex;align-items:center;flex:none}
+.filter[aria-pressed="true"] .chip{box-shadow:0 0 0 2px var(--cream),0 0 0 3.5px var(--ink)}
+.tools{display:flex;flex-wrap:wrap;gap:8px 16px;align-items:center;margin:16px 0 0;font-size:15px}
+.tools button{font:inherit;background:none;border:1px solid var(--sec);color:var(--ink);border-radius:4px;padding:9px 14px;min-height:44px;cursor:pointer}
+.tools button:hover{border-color:var(--ink)}
+.tools .status{color:var(--sec)}
+/* chips */
+.chip{display:inline-flex;align-items:center;gap:.5em;font:500 13px/1 var(--sans);padding:.5em .8em;border-radius:999px;white-space:nowrap;border:1px solid transparent}
+.chip i{width:11px;height:11px;border-radius:50%;display:inline-block;flex:none;position:relative}
+.chip.available{background:var(--ink);color:var(--cream)}
+.chip.available i{background:var(--cream)}
+.chip.experimental{border-color:var(--ink);color:var(--ink);background:repeating-linear-gradient(135deg,rgba(20,19,15,.10) 0 2px,transparent 2px 6px)}
+.chip.experimental i{border:1.5px solid var(--ink);background:linear-gradient(90deg,var(--ink) 50%,transparent 50%)}
+.chip.notimpl{border-color:var(--sec);color:var(--ink);background:transparent}
+.chip.notimpl i{border:1.5px solid var(--ink)}
+.chip.notpossible{border:1px dashed var(--sec);color:var(--sec);background:transparent}
+.chip.notpossible i{border:1.5px solid var(--sec)}
+.chip.notpossible i::after{content:"";position:absolute;left:3.5px;top:-2px;width:1.5px;height:12px;background:var(--sec);transform:rotate(45deg)}
+.tags{display:block}
+.tag{display:inline-block;font-size:13px;line-height:1.3;color:var(--sec);border:1px solid var(--hair);border-radius:3px;padding:.15em .45em;margin:6px 6px 0 0}
+.hl{background:rgba(20,19,15,.06)}
+.tag.link{color:var(--ink);border-color:var(--sec)}
+/* rows */
+.cols{display:grid;gap:16px;font-size:13px;color:var(--sec);padding:10px 0 6px;border-bottom:1px solid var(--hair)}
+.cols.hw,.rows.hw summary{grid-template-columns:minmax(0,1.25fr) 10.5rem minmax(0,.95fr) minmax(0,2.3fr) 20px}
+.cols.sw,.cols.inst,.rows.sw summary,.rows.inst summary{grid-template-columns:minmax(0,1.3fr) 10.5rem minmax(0,3fr) 20px}
+details.row{border-bottom:1px solid var(--hair)}
+details.row>summary{display:grid;gap:16px;align-items:start;padding:10px 0;cursor:pointer;list-style:none;min-height:44px}
+details.row>summary::-webkit-details-marker{display:none}
+details.row>summary:hover{background:rgba(20,19,15,.035)}
+.name{font-weight:600;font-size:16px}
+.name small{display:block;font-weight:400;font-size:13px;color:var(--sec);margin-top:2px}
+.time{font-size:15px}
+.note{font-size:15px}
+.mlabel{display:none}
+.chev{width:20px;height:20px;position:relative;margin-top:2px}
+.chev::before,.chev::after{content:"";position:absolute;left:4px;right:4px;top:9px;height:1.5px;background:var(--ink)}
+.chev::after{transform:rotate(90deg);transition:transform .15s}
+details[open]>summary .chev::after{transform:rotate(0)}
+.body{padding:4px 0 22px;display:grid;grid-template-columns:minmax(0,2fr) minmax(0,1fr);gap:8px 40px}
+.body dl{margin:0;display:grid;grid-template-columns:11rem minmax(0,1fr);gap:6px 20px;font-size:15px}
+.body dt{color:var(--sec)}
+.body dd{margin:0}
+.body .links .h{font-size:13px;color:var(--sec);margin:0 0 6px}
+.body .links ul{margin:0;padding:0;list-style:none;font-size:15px}
+.body .links li{margin:0 0 8px}
+.host{color:var(--sec);font-size:13px}
+.body .none{font-size:15px;color:var(--sec);margin:0}
+details.src{grid-column:1/-1;margin-top:6px}
+details.src>summary,details.notes>summary,details.allsrc>summary{cursor:pointer;font-size:15px;color:var(--ink);min-height:44px;display:flex;align-items:center;gap:8px;list-style:none;width:max-content;max-width:100%}
+details.src>summary::-webkit-details-marker,details.notes>summary::-webkit-details-marker,details.allsrc>summary::-webkit-details-marker{display:none}
+details.src>summary::before,details.notes>summary::before,details.allsrc>summary::before{content:"+";display:inline-block;width:1em;text-align:center}
+details.src[open]>summary::before,details.notes[open]>summary::before,details.allsrc[open]>summary::before{content:"\2212"}
+details.src ol,details.allsrc ol{font-size:13px;color:var(--sec);margin:4px 0 0;padding-left:2.4em;max-width:60em}
+details.src li,details.allsrc li{margin:0 0 6px;overflow-wrap:anywhere}
+details.src a,details.allsrc a{color:var(--sec)}
+details.notes{border-top:1px solid var(--hair);margin-top:28px;padding-top:6px}
+details.notes>summary{font:400 19px var(--serif)}
+details.notes .prose p{font-size:16px}
+.cites{white-space:nowrap}
+.cite{font-size:11px;vertical-align:super;line-height:0;margin-left:2px;color:var(--sec);text-decoration:none;padding:0 1px}
+.cite:hover{text-decoration:underline}
+.summary{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:4px 40px;max-width:none}
+.summary p{margin:0 0 1em;font-size:15px!important;line-height:1.5!important}
+.patterns{counter-reset:p;max-width:46em;padding:0;list-style:none;margin:8px 0}
+.patterns li{counter-increment:p;position:relative;padding-left:2.2em;margin:0 0 1em;font-size:16px}
+.patterns li::before{content:counter(p);position:absolute;left:0;top:-.15em;font:400 23px var(--serif)}
+.allsrc{margin-top:12px}
+footer{border-top:1px solid var(--hair);margin-top:64px;padding:28px 0 56px;font-size:13px;color:var(--sec)}
+footer p{margin:0 0 6px;max-width:60em}
+footer a{color:var(--sec)}
+[hidden]{display:none!important}
+@media (max-width:1100px){.legend{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media (max-width:820px){
+ .wrap{padding:0 20px}
+ nav.top ul{padding:0 8px}
+ header.band{padding:48px 0 40px}
+ header h1{font-size:28px}
+ header .lede,.prose p{font-size:16px}
+ h2{font-size:28px}
+ h3.brand{font-size:19px}
+ section.part{padding-top:40px;margin-top:32px}
+ .legend{grid-template-columns:1fr 1fr;gap:8px 16px}
+ .cols{display:none}
+ .rows h3{margin-top:24px}
+ details.row>summary,.rows.hw summary,.rows.sw summary,.rows.inst summary{grid-template-columns:minmax(0,1fr) auto 20px;gap:6px 12px;padding:14px 0}
+ .name{grid-column:1;grid-row:1}
+ .st{grid-column:2;grid-row:1}
+ .chev{grid-column:3;grid-row:1}
+ .time,.note{grid-column:1/-1}
+ .mlabel{display:inline;color:var(--sec)}
+ .body{grid-template-columns:1fr;gap:8px}
+ .body dl{grid-template-columns:1fr;gap:0}
+ .body dt{margin-top:8px}
+ .disclaimer{margin-top:28px}
+}
+@media (prefers-reduced-motion:reduce){.chev::after{transition:none}}
+@media print{nav.top,.tools,.chev{display:none}details>*{display:revert}}
+"""
+
+JS = r"""
+(function(){
+ var active=null;
+ var filters=[].slice.call(document.querySelectorAll('.filter'));
+ var status=document.getElementById('fstatus');
+ function apply(){
+  document.querySelectorAll('details.row').forEach(function(r){r.hidden=!!active&&r.dataset.status!==active;});
+  document.querySelectorAll('[data-group]').forEach(function(g){g.hidden=!g.querySelector('details.row:not([hidden])');});
+  filters.forEach(function(b){b.setAttribute('aria-pressed',String(b.dataset.filter===active));});
+  var n=document.querySelectorAll('details.row:not([hidden])').length;
+  status.textContent=active?('Showing '+n+' entries with this status. '):'';
+  document.getElementById('clear').hidden=!active;
+ }
+ filters.forEach(function(b){b.addEventListener('click',function(){active=(active===b.dataset.filter)?null:b.dataset.filter;apply();});});
+ document.getElementById('clear').addEventListener('click',function(){active=null;apply();});
+ var ex=document.getElementById('expand');
+ ex.addEventListener('click',function(){
+  var open=ex.dataset.open!=='1';
+  document.querySelectorAll('details.row').forEach(function(d){d.open=open;});
+  ex.dataset.open=open?'1':'0';ex.textContent=open?'Collapse all':'Expand all';
+ });
+ function reveal(id){
+  var t=document.getElementById(id);if(!t)return;
+  for(var p=t.parentElement;p;p=p.parentElement){if(p.tagName==='DETAILS')p.open=true;}
+  t.scrollIntoView({block:'center'});t.classList.add('hl');
+ }
+ document.addEventListener('click',function(ev){
+  var a=ev.target.closest&&ev.target.closest('a.cite');
+  if(!a)return;ev.preventDefault();var id=a.getAttribute('href').slice(1);history.replaceState(null,'','#'+id);reveal(id);
+ });
+ if(location.hash.length>1)reveal(location.hash.slice(1));
+ document.querySelector('.tools').hidden=false;
+})();
+"""
+
+page = f"""<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Ethereum leanSPHINCS signing readiness</title>
+<meta name="description" content="Research notes on whether wallets, custodians, HSMs, cloud key services and MPC can sign post-quantum Ethereum transactions with leanSPHINCS (EIP-8141). Not advice.">
+<meta property="og:title" content="Ethereum leanSPHINCS signing readiness">
+<meta property="og:description" content="Which wallets and signing systems could sign post-quantum Ethereum transactions with leanSPHINCS, and what it would take. Research notes as of {e(D.AS_OF)}.">
+<style>{CSS}</style>
+</head>
+<body>
+<header class="band"><div class="wrap">
+<h1>Ethereum leanSPHINCS signing readiness</h1>
+<p class="lede">Which wallets and signing systems could sign post-quantum Ethereum transactions, and what it would take. leanSPHINCS is the stateless, Keccak-based hash signature carried in EIP-8141 frame transactions; EIP-7851 then switches off the account's ECDSA key.</p>
+<p class="meta">As of {e(D.AS_OF)}. Research notes by Benjamin Evans Chodroff.</p>
+</div></header>
+<nav class="top" aria-label="Sections"><ul>
+<li><a href="#summary">Summary</a></li>
+<li><a href="#hardware">Hardware wallets</a></li>
+<li><a href="#software">Software and demos</a></li>
+<li><a href="#custody">Custody</a></li>
+<li><a href="#hsm">HSMs</a></li>
+<li><a href="#cloud">Cloud</a></li>
+<li><a href="#mpc">MPC</a></li>
+<li><a href="#sources">Sources</a></li>
+</ul></nav>
+<main class="wrap">
+<p class="disclaimer"><strong>Research notes, not advice.</strong> {e(DISCLAIMER[len("Research notes, not advice. "):])}</p>
+
+<section class="part" id="summary">
+<h2>Summary as of {e(D.AS_OF)}</h2>
+<div class="prose summary">{summary_html}</div>
+</section>
+
+<section class="part" id="status">
+<h2>Status key</h2>
+<p class="intro">Each entry says whether the product can sign leanSPHINCS for Ethereum. Select a status to show only those entries; select it again to show all.</p>
+<ul class="legend">{legend}</ul>
+<div class="tools" hidden><button type="button" id="expand">Expand all</button><button type="button" id="clear" hidden>Show all statuses</button><span class="status" id="fstatus" role="status" aria-live="polite"></span></div>
+</section>
+
+<section class="part" id="hardware">
+<h2>Hardware wallets</h2>
+<p class="intro">Brands in alphabetical order, with their models beneath. Select a model for its chip, secure element, firmware access, announced PQ features, links and sources. Signing times are estimates for one leanSPHINCS signature.</p>
+<div class="sticky-cols">{head_row("hw")}</div>
+{hardware}
+{notes_block("Notes on hardware wallets", hw_notes)}
+</section>
+
+<section class="part" id="software">
+<h2>Software wallets, demos and research projects</h2>
+<p class="intro">{e(D.SOFTWARE_INTRO)}</p>
+<div class="sticky-cols">{head_row("sw")}</div>
+{software}
+</section>
+
+<section class="part" id="custody">
+<h2>Custody and wallet infrastructure</h2>
+<p class="intro">None of these providers ships leanSPHINCS. The path tag says how a product could still take part: custom code inside its security boundary, a vendor-only change, or a wrapper or co-signer role (protecting the seed, or adding a classical approval key) next to a leanSPHINCS signer that runs elsewhere.</p>
+<div class="sticky-cols">{head_row("inst")}</div>{group("Custody providers", D.CUSTODY, "inst")}
+<h3 class="patterns-h">How an institution could use leanSPHINCS today</h3>
+<ol class="patterns">{"".join(f"<li><strong>{e(a)}</strong> {S(b)}</li>" for a, b in patterns)}</ol>
+</section>
+
+<section class="part" id="hsm">
+<h2>Hardware security modules</h2>
+<p class="intro">An HSM that ships SLH-DSA does not, by that fact, support leanSPHINCS. The realistic route is custom code inside the HSM, which needs engineering and, for certified products, revalidation.</p>
+<div class="sticky-cols">{head_row("inst")}</div>{group("HSM vendors", D.HSM, "inst")}
+{notes_block("Notes on HSMs and server signing", inst_notes)}
+</section>
+
+<section class="part" id="cloud">
+<h2>Cloud key services and confidential computing</h2>
+<p class="intro">Cloud key services offer ML-DSA at most. Confidential computing can run a customer's own leanSPHINCS signer, with the key service releasing the seed only to an attested workload.</p>
+<div class="sticky-cols">{head_row("inst")}</div>{group("Cloud services", D.CLOUD, "inst")}
+</section>
+
+<section class="part" id="mpc">
+<h2>MPC and threshold research</h2>
+<p class="intro">Threshold ECDSA and Schnorr work because signature shares combine linearly. Hash-based signatures have no such structure, so threshold leanSPHINCS would mean generic MPC over a few hundred thousand Keccak permutations per signature. {S("{i15,i36,i44}")}</p>
+<div class="sticky-cols">{head_row("inst")}</div>{group("Vendors and research", D.MPC, "inst")}
+</section>
+
+<section class="part" id="sources">
+<h2>Sources</h2>
+<p class="intro">Every entry above lists its own sources. The full list is below, numbered as cited. Secondary and older sources are marked. Full research notes: <a href="{REPO}/blob/main/retail.md">retail wallets</a> and <a href="{REPO}/blob/main/institutional.md">institutional signing</a>.</p>
+<details class="allsrc"><summary>All sources ({len(SOURCES)})</summary><ol>{all_sources}</ol></details>
+</section>
+</main>
+<footer><div class="wrap">
+<p>{e(DISCLAIMER)}</p>
+<p>Text licensed under <a href="{REPO}/blob/main/LICENSE">CC BY 4.0</a>. Copyright (c) 2026 Benjamin Evans Chodroff. Corrections are welcome as <a href="{REPO}/issues">GitHub issues</a>.</p>
+<p>Not affiliated with, reviewed or endorsed by any vendor named here. Product names are trademarks of their owners.</p>
+</div></footer>
+<script>{JS}</script>
+</body>
+</html>
+"""
+
+for bad in ("\u2014", "\u00b7", " & ", "on-chain"):
+    if bad in page.replace("&amp;", ""):
+        sys.exit(f"house rule check failed: {bad!r} in output")
+open(os.path.join(ROOT, "index.html"), "w").write(page)
+print(f"index.html: {len(page):,} bytes, {len(SOURCES)} sources, hardware {hw_counts}")

@@ -1,7 +1,3 @@
----
-title: Retail wallets
----
-
 > **Research notes, not advice.** Compiled from public sources as of 12 December 2026, with estimates marked as such. Vendor capabilities change quickly and some claims could not be verified. Not investment, security or procurement advice. Related prototype code is experimental, non-production and has not been security reviewed. Corrections welcome through GitHub issues.
 
 # Retail wallet readiness for post-quantum Ethereum signing (leanSPHINCS via EIP-8141)
