@@ -54,7 +54,7 @@ All software wallets below run on phones or desktops, where leanSPHINCS signing 
 
 | Wallet or project | Type | Account model relevant to PQ | Announced or shipped PQ features | leanSPHINCS / EIP-8141 status | Assessment |
 |---|---|---|---|---|---|
-| MetaMask | Browser and mobile, EOA plus smart accounts | EIP-7702 smart accounts kit | None found; security reports discuss PQ risk only [53] | Not supported | **Yes** (compute); not implemented |
+| MetaMask | Browser and mobile, EOA plus smart accounts | EIP-7702 smart accounts kit; PoC adds EIP-8130 Keystore actors | Post-quantum program announced 11 December 2026 [63]; draft proof of concept (not for merging) [71][72][73] | Draft PoC on a local hegota-devnet-0: leanSPHINCS, ML-DSA-44 or SLH-DSA frame transactions, EIP-7851 migration, ERC-8499 keys [71][72][75] | **Yes** (compute); experimental |
 | Rabby | Browser and mobile, EOA | EOA | None found | Not supported | **Yes** (compute); not implemented |
 | Rainbow | Mobile and browser, EOA | EOA | Signed the joint PQ readiness statement of 11 Dec 2026 (no specifics) [50] | Not supported | **Yes** (compute); not implemented |
 | Coinbase Wallet / Base app | Mobile and browser; smart wallet option | Smart wallet (ERC-4337) | Coinbase plans PQ protection for custodial assets in 2027 (dates differ by source); Base calls PQ a 2027 priority with no timeline [52] | Not supported | **Yes** (compute); not implemented |
@@ -157,3 +157,11 @@ All software wallets below run on phones or desktops, where leanSPHINCS signing 
 68. ethpandaops/frames-devnets repository. https://github.com/ethpandaops/frames-devnets
 69. ethPandaOps, pq-devnet-1 specification. https://notes.ethereum.org/@ethpandaops/pq-devnet-1
 70. Silence Laboratories docs, ML-DSA signing cookbook (Base Sepolia). https://docs.silencelaboratories.com/silent-network/cookbook/cookbook/mldsa-signing
+71. MetaMask/metamask-extension#48556, "poc: post-quantum" (draft, DO-NOT-MERGE; opened 2026-12-07, updated 2026-12-14). https://github.com/MetaMask/metamask-extension/pull/48556
+72. MetaMask/core#11981, "poc: post-quantum" (draft, DO-NOT-MERGE; keyrings, ERC-8499 derivation, frame transaction signing). https://github.com/MetaMask/core/pull/11981
+73. MetaMask/delegation-framework#218, "poc: post-quantum" (draft, DO-NOT-MERGE; PQ EIP-7702 DeleGator, EIP-8130 Keystore actors, EIP-7851). https://github.com/MetaMask/delegation-framework/pull/218
+74. MetaMask/internal-snaps#781, "POC (WPN-2717): post-quantum crypto module in snap-networks-utils" (draft; ML-DSA-44 and SLH-DSA). https://github.com/MetaMask/internal-snaps/pull/781
+75. ERC-8499, Hash-Based Key Derivation from BIP-39 (Draft, 2026-11-13). https://eips.ethereum.org/EIPS/eip-8499
+76. ethereum/lean-sphincs commit b8baf1b, "Move leanSPHINCS to 20-byte hashes with FORS 17×10" (2026-12-14; 40-byte key, 6,772-byte signature). https://github.com/ethereum/lean-sphincs/commit/b8baf1b
+77. ethereum/go-ethereum commit 8baec94 on hegota-devnet-0 (2026-12-14; verifies the 36-byte key, 5,646-byte signature profile). https://github.com/ethereum/go-ethereum/commit/8baec94eeeb3e0052f663eb385aa48f63c408c01
+78. ethereum/EIPs#12912, EIP-8141 update to the ethereum/lean-sphincs profile. https://github.com/ethereum/EIPs/pull/12912
