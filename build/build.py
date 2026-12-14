@@ -88,6 +88,16 @@ def chip(status):
     return f'<span class="chip {status}"><i aria-hidden="true"></i>{LABELS[status]}</span>'
 
 
+def outlook_chip(status):
+    return (f'<span class="outlook"><span class="olabel">Vendor outlook</span>'
+            f'<span class="chip sm {status}"><i aria-hidden="true"></i>{LABELS[status]}</span></span>')
+
+
+def az(items):
+    """Alphabetical by name, ignoring case."""
+    return sorted(items, key=lambda i: i["model"].casefold())
+
+
 def row(item, kind):
     status = item["status"]
     sub = item.get("market", "")
@@ -118,7 +128,7 @@ def row(item, kind):
         body.append('<p class="none">No further detail was found in public sources.</p>')
     sub_html = f"<small>{e(sub)}</small>" if sub else ""
     return f'''<details class="row" data-status="{status}">
-<summary><span class="name">{e(item["model"])}{sub_html}</span><span class="st">{chip(status)}</span>{time_cell}<span class="note">{e(tidy(item["note"]))}{"<span class='tags'>" + "".join(tags) + "</span>" if tags else ""}</span><span class="chev" aria-hidden="true"></span></summary>
+<summary><span class="name">{e(item["model"])}{sub_html}</span><span class="st">{chip(status)}{outlook_chip(item["outlook"]) if item.get("outlook") else ""}</span>{time_cell}<span class="note">{e(tidy(item["note"]))}{"<span class='tags'>" + "".join(tags) + "</span>" if tags else ""}</span><span class="chev" aria-hidden="true"></span></summary>
 <div class="body">{"".join(body)}</div>
 </details>'''
 
@@ -158,13 +168,24 @@ software = "".join(group(t, items, "sw") for t, items in D.SOFTWARE)
 S = prose  # shorthand
 
 summary = [
-    ("No vendor ships it yet.", "No wallet, custodian, HSM or cloud key service signs leanSPHINCS today. Products that ship SLH-DSA use the FIPS 205 parameter sets, which cannot produce leanSPHINCS signatures. {i56,i63,i79}"),
+    ("No vendor ships it yet.", "No wallet, custodian, HSM or cloud key service ships leanSPHINCS signing today. Project Eleven is reported to claim early-access leanSPHINCS MPC, not independently verified. Products that ship SLH-DSA use the FIPS 205 parameter sets, which cannot produce leanSPHINCS signatures. {i56,i63,i79,i95}"),
+    ("One public devnet, no testnet yet.", "Daisugi, run by ethPandaOps, accepts leanSPHINCS frame transactions today, with contract verification and no EIP-7851 migration. hegota-devnet-0, the Hegotá profile, is not public yet, and no testnet or mainnet date is set. {r64,r65,r67}"),
     ("Hardware wallets can, slowly.", "Hash-based signing takes tens of seconds on current hardware wallets. Blockstream measured the related SLH-DSA at about 65 to 120 s per signature on Trezor, BitBox and Ledger devices. {r11} Memory is rarely the limit; speed, where the seed is held and whether the vendor ships the firmware or app are."),
-    ("Three research prototypes run on emulators.", "leanSPHINCS frame signing has run on emulated Trezor Safe 7, Trezor Model One and Ledger Nano X firmware, verified on a local devnet. Software demos exist from Nethereum and EqualFlow. {r44,r45}"),
-    ("MPC does not carry over yet.", "Efficient threshold signing of SPHINCS-type schemes is an open research problem with a proven efficiency barrier, though vendors such as Fireblocks say they are researching new post-quantum threshold schemes. {i44,i5} Practical institutional paths are multisig of several PQ keys, seed shares rebuilt inside an enclave or HSM, or a leanSPHINCS signature paired with an existing approval key."),
-    ("The specifications are still moving.", "The EIP-8141 text lists a 36-byte public key and a 5,646-byte signature, while the hegota-devnet-0 client verifies a 32-byte key and a 7,740-byte signature (leanVM commit f26be5b1). {r41,i1} This page assumes the devnet profile; the conclusions do not depend on it."),
+    ("Prototypes and demos.", "leanSPHINCS frame signing has run on emulated Trezor Safe 7, Trezor Model One and Ledger Nano X firmware, verified on a local devnet. Tangem moved funds on mainnet from a hybrid smart account with a phone-computed leanSPHINCS signature, and a third-party app targets Ledger Nano S Plus. Software demos exist from Nethereum, EqualFlow and ethlabs. {r60,r61,r44,r45,r62}"),
+    ("MPC does not carry over yet.", "Efficient threshold signing of SPHINCS-type schemes remains open, with a proven barrier for black-box approaches. {i44} Fordefi researchers have published two-party SLH-DSA, Dfns and Silence Laboratories are working on hash-based threshold signing, and Project Eleven claims leanSPHINCS MPC in early access. {i45,i90,i94,i95} Practical institutional paths today are multisig of several PQ keys, seed shares rebuilt inside an enclave or HSM, or a leanSPHINCS signature paired with an existing approval key."),
+    ("Not possible is kept for hard limits.", "Most products that cannot sign today could if the vendor added it, so they are marked not implemented or unknown. Not possible covers end of support (Ledger Nano S), JavaCard-only devices, classical MPC protocols as such, and a custodian in administration, with the vendor's outlook shown where it differs."),
+    ("The specifications are still moving.", "The EIP-8141 text lists a 36-byte public key and a 5,646-byte signature; the hegota-devnet-0 client image and Daisugi verify a 32-byte key and a 7,740-byte signature (leanVM commit f26be5b1); a Ledger app uses a 36-byte key with 5,826-byte signatures. The Ethereum Foundation said on 8 December 2026 that the parameters would be frozen in the coming days. {r41,i1,r61,r67} This page assumes the devnet profile; the conclusions do not depend on it."),
 ]
 summary_html = "".join(f"<p><strong>{e(a)}</strong> {S(b)}</p>" for a, b in summary)
+
+networks = [
+    ("Daisugi devnet: public and live.", "Run by ethPandaOps since 18 November 2026, with EIP-8141 frame transactions and leanSPHINCS, a public RPC, faucet and explorer. Verification runs in a contract rather than the 0x81a3 protocol verifier, there is no EIP-7851 migration, and it uses the 32-byte key and 7,740-byte signature profile. Experimental and not a scheduled fork. Nethereum's demo targets it. {r64,r45}"),
+    ("hegota-devnet-0: not public yet.", "The first joint Hegotá devnet: EIP-8141 with PROOF frames and protocol verifiers at 0x81a1 (secp256k1) and 0x81a3 (leanSPHINCS), plus EIP-7851 and EIP-8151. Its launch target was 11 December 2026, but its scope waits on the core developer calls of 10 and 17 December and its public endpoints were not serving on 14 December. The client images run locally, as the prototypes on this page do. {r65,r66}"),
+    ("Mainnet and public testnets.", "The Ethereum Foundation favours Hegotá on mainnet in Q1 2027 and said the leanSPHINCS and leanXMSS parameters would be frozen in the coming days (8 December 2026). No Sepolia, Hoodi or mainnet date is set. Earlier frames devnets were torn down in October 2026 without a leanSPHINCS verifier. {r67,r68}"),
+    ("PQ verification on existing testnets.", "Lattice verifiers from ZKNox and Kohaku (ML-DSA, Falcon) are deployed on Sepolia for ERC-4337 accounts, and Silence Laboratories verifies threshold ML-DSA on Base Sepolia. These are contracts, not leanSPHINCS frames. The leanSPHINCS contract verifiers (lean-sphincs-evm, EqualFlow, PQAI-Accounts) list no public deployment. {r47,r48,r70,r58,r44,r62}"),
+    ("Consensus PQ devnets are a different thing.", "pq-devnet-0 and pq-devnet-1 test leanXMSS signatures for validators, aggregated with leanVM. They do not carry post-quantum user transactions. {r69}"),
+]
+networks_html = "".join(f"<li><strong>{e(a)}</strong> {S(b)}</li>" for a, b in networks)
 
 hw_notes = [
     ("Where the seed lives decides the work.", "Designs that sign on the MCU (Trezor, BitBox02, KeepKey, likely Keystone) can derive the PQ key from the BIP-39 seed in firmware. Ledger apps run inside the secure element, so derivation is available to apps, but the secure element is slow. Designs that keep keys in a separate secure element or JavaCard (Keycard Shell, OneKey Pro, Tangem) need the secure element vendor or applet to derive the PQ key, release it to the MCU, or compute the signature itself. {r30,r34}"),
@@ -185,7 +206,7 @@ inst_notes = [
     ("Why standard HSM APIs are not enough.", "leanSPHINCS signing derives one-time secret values from the seed with a keyed hash and then iterates hash chains on them. Driving this through PKCS#11 digest calls would either expose the seed or derived secrets outside the boundary, or need hundreds of thousands of round trips per signature. It has to run as code inside the boundary."),
     ("Keccak-256 is not SHA3-256.", "The padding differs, so SHA-3 support alone does not help. Keccak-256 as a native HSM mechanism is rare: Thales Luna has CKM_KECCAK_256 (not FIPS-approved) and Securosys lists Keccak. Custom code can carry its own Keccak. {i52,i65}"),
     ("Performance estimate (not measured).", "A Keccak-f[1600] permutation costs very roughly 1,000 cycles in optimized scalar code on a server core. At 250,000 to 500,000 permutations that is about 0.1 to 0.2 seconds per signature on one core. Embedded HSM processors are slower and vendors rarely publish their specifications, so sub-second to several seconds per signature should be assumed until measured."),
-    ("Claims not verified.", "Fireblocks P-256 support; Turnkey P-256 wallet keys; Privy's enclave platform. Completion of FIPS 140-3 validation for the PQ firmware of Entrust nShield 5, Thales Luna 7.9, AWS CloudHSM, Marvell LS2 and IBM CEX8S. Keccak or SHA-3 on Utimaco, Marvell, YubiHSM, Crypto4A and Futurex. Silence Labs' SPHINCS claim; Project Eleven's Strongpoint scheme list; the Paxos timeline; Gemini's December 2026 post; Zodia's architecture."),
+    ("Claims not verified.", "Project Eleven's leanSPHINCS MPC claim; the Fordefi affiliation of the Aker authors; Silence Labs' SPHINCS claim. Fireblocks P-256 support; Turnkey P-256 wallet keys; Privy's enclave platform; Utila's HSM option; the Paxos timeline; Gemini's December 2026 post; which HSMs Hex Trust uses (sources name Securosys and IBM). Whether YubiHSM 2 firmware can be updated in the field. Completion of FIPS 140-3 validation for the PQ firmware of Entrust nShield 5, Thales Luna 7.9, AWS CloudHSM, Marvell LS2 and IBM CEX8S. Keccak or SHA-3 on Utimaco, YubiHSM, Crypto4A and Futurex."),
 ]
 
 
@@ -259,6 +280,13 @@ strong{font-weight:600}
 .chip.notpossible{border:1px dashed var(--sec);color:var(--sec);background:transparent}
 .chip.notpossible i{border:1.5px solid var(--sec)}
 .chip.notpossible i::after{content:"";position:absolute;left:3.5px;top:-2px;width:1.5px;height:12px;background:var(--sec);transform:rotate(45deg)}
+.chip.unknown{border:1px dotted var(--ink);color:var(--ink);background:transparent}
+.chip.unknown i{border:1.5px dotted var(--ink)}
+.chip.unknown i::after{content:"?";position:absolute;left:0;right:0;top:-3px;text-align:center;font:600 9px/14px var(--sans);color:var(--ink)}
+.chip.sm{font-size:12px;padding:.4em .65em}
+.st{display:flex;flex-direction:column;align-items:flex-start;gap:6px}
+.outlook{display:flex;flex-direction:column;align-items:flex-start;gap:3px}
+.olabel{font-size:11px;letter-spacing:.04em;text-transform:uppercase;color:var(--sec)}
 .tags{display:block}
 .tag{display:inline-block;font-size:13px;line-height:1.3;color:var(--sec);border:1px solid var(--hair);border-radius:3px;padding:.15em .45em;margin:6px 6px 0 0}
 .hl{background:rgba(20,19,15,.06)}
@@ -391,10 +419,11 @@ page = f"""<!DOCTYPE html>
 <header class="band"><div class="wrap">
 <h1>Ethereum leanSPHINCS readiness</h1>
 <p class="lede">Which signing systems are PQAI ready for Ethereum</p>
-<p class="meta">As of {e(D.AS_OF)}</p>
+<p class="meta">PQAI: post-quantum, post-AI. As of {e(D.AS_OF)}</p>
 </div></header>
 <nav class="top" aria-label="Sections"><ul>
 <li><a href="#summary">Summary</a></li>
+<li><a href="#networks">Networks</a></li>
 <li><a href="#hardware">Hardware wallets</a></li>
 <li><a href="#software">Software and demos</a></li>
 <li><a href="#custody">Custody</a></li>
@@ -409,6 +438,12 @@ page = f"""<!DOCTYPE html>
 <section class="part" id="summary">
 <h2>Summary</h2>
 <div class="prose summary">{summary_html}</div>
+</section>
+
+<section class="part" id="networks">
+<h2>Where to try it</h2>
+<p class="intro">Networks for post-quantum Ethereum transactions and whether the public can use them, as of {e(D.AS_OF)}.</p>
+<ol class="patterns">{networks_html}</ol>
 </section>
 
 <section class="part" id="status">
@@ -435,8 +470,8 @@ page = f"""<!DOCTYPE html>
 
 <section class="part" id="custody">
 <h2>Custody and wallet infrastructure</h2>
-<p class="intro">None of these providers ships leanSPHINCS. The path tag says how a product could still take part: custom code inside its security boundary, a vendor-only change, or a wrapper or co-signer role (protecting the seed, or adding a classical approval key) next to a leanSPHINCS signer that runs elsewhere.</p>
-<div class="sticky-cols">{head_row("inst")}</div>{group("Custody providers", D.CUSTODY, "inst")}
+<p class="intro">None of these providers ships leanSPHINCS. Each entry says what kind of company it is: a custodian holding client assets, a technology vendor, or both. The path tag says how a product could still take part: custom code inside its security boundary, a vendor-only change, or a wrapper or co-signer role (protecting the seed, or adding a classical approval key) next to a leanSPHINCS signer that runs elsewhere.</p>
+<div class="sticky-cols">{head_row("inst")}</div>{group("Custody providers", az(D.CUSTODY), "inst")}
 <h3 class="patterns-h">How an institution could use leanSPHINCS today</h3>
 <ol class="patterns">{"".join(f"<li><strong>{e(a)}</strong> {S(b)}</li>" for a, b in patterns)}</ol>
 </section>
@@ -444,21 +479,21 @@ page = f"""<!DOCTYPE html>
 <section class="part" id="hsm">
 <h2>Hardware security modules</h2>
 <p class="intro">An HSM that ships SLH-DSA does not, by that fact, support leanSPHINCS. The realistic route is custom code inside the HSM, which needs engineering and, for certified products, revalidation.</p>
-<div class="sticky-cols">{head_row("inst")}</div>{group("HSM vendors", D.HSM, "inst")}
+<div class="sticky-cols">{head_row("inst")}</div>{group("HSM vendors", az(D.HSM), "inst")}
 {notes_block("Notes on HSMs and server signing", inst_notes)}
 </section>
 
 <section class="part" id="cloud">
 <h2>Cloud key services and confidential computing</h2>
 <p class="intro">Grouped by provider, A to Z. Cloud key services offer ML-DSA at most. Confidential computing can run a customer's own leanSPHINCS signer, with the key service releasing the seed only to an attested workload.</p>
-<div class="sticky-cols">{head_row("inst")}</div>{"".join(group(t, items, "inst", "service") for t, items in D.CLOUD)}
+<div class="sticky-cols">{head_row("inst")}</div>{"".join(group(t, az(items), "inst", "service") for t, items in D.CLOUD)}
 </section>
 
 <section class="part" id="mpc">
 <h2>MPC and threshold research</h2>
 <p class="intro">Threshold ECDSA and Schnorr work because signature shares combine linearly. Hash-based signatures have no such structure, so threshold leanSPHINCS would mean generic MPC over a few hundred thousand Keccak permutations per signature.{S("{i15,i36,i44}")}</p>
-<p class="intro"><strong>Not possible applies to the schemes listed here, not to MPC as a whole.</strong> Vendors are working on new protocols: Fireblocks says it is conducting active research into post-quantum threshold schemes, with results to be published, and that its signing work covers hash-based schemes of the kind Ethereum is evaluating.{S("{i5,i6}")} Silence Laboratories lists SPHINCS for design partners without public detail.{S("{i34}")} Until a construction is published and reviewed, treat these as research, not products.</p>
-<div class="sticky-cols">{head_row("inst")}</div>{group("Vendors and research", D.MPC, "inst")}
+<p class="intro"><strong>Not possible applies to a protocol, not to its vendor.</strong> A vendor's current ECDSA or EdDSA protocol cannot produce leanSPHINCS, so it is marked not possible with the vendor's outlook beside it. Fireblocks is researching PQ threshold schemes, Dfns names threshold SLH-DSA as a target, Silence Laboratories has a hash-based threshold demo, Fordefi researchers published two-party SLH-DSA, and Project Eleven claims leanSPHINCS MPC in early access.{S("{i5,i90,i94,i45,i95}")} Until a construction is published and reviewed, treat these as research, not products. Vendors are listed A to Z, with academic work last.</p>
+<div class="sticky-cols">{head_row("inst")}</div>{"".join(group(t, az(items), "inst") for t, items in D.MPC)}
 </section>
 
 <section class="part" id="sources">
@@ -478,7 +513,7 @@ page = f"""<!DOCTYPE html>
 """
 
 for bad in ("\u2014", "\u00b7", " & ", "on-chain"):
-    if bad in page.replace("&amp;", ""):
+    if bad in re.sub(r"https?://[^\s\"<]+", "", page).replace("&amp;", ""):
         sys.exit(f"house rule check failed: {bad!r} in output")
 open(os.path.join(ROOT, "index.html"), "w").write(page)
 print(f"index.html: {len(page):,} bytes, {len(SOURCES)} sources, hardware {hw_counts}")

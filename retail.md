@@ -4,6 +4,8 @@
 
 As of: 2026-12-12
 
+> **Update, 14 December 2026.** Statuses were revised with new research (sources 60–70): an Unknown status was added, Not possible is kept for hard limits, and MPC is grouped by vendor. Where the tables below differ, the page built from `build/data.py` is current.
+
 ## Method
 
 - Scope: retail hardware and software wallets that hold Ethereum keys, plus projects that have shipped or demonstrated post-quantum (PQ) Ethereum signing. Institutional custody, MPC and HSM products are out of scope except where they illustrate a point.
@@ -144,3 +146,14 @@ All software wallets below run on phones or desktops, where leanSPHINCS signing 
 57. Cointelegraph, "Ethereum devs unveil Kohaku wallet privacy roadmap"; QuickNode, Kohaku overview (Ambire fork). https://cointelegraph.com/news/ethereum-devs-unveil-kohaku-wallet-privacy-roadmap and https://www.quicknode.com/nl/blog/ethereum-kohaku-wallet-privacy-roadmap
 58. CruzMolina/lean-sphincs-evm (leanSPHINCS EVM verifiers, Safe guard, ERC-1271, EIP-7702). https://github.com/CruzMolina/lean-sphincs-evm
 59. Trezor, "Secure elements in Trezor Safe devices" (OPTIGA Trust M V3 in Safe 3 and Safe 5). https://trezor.io/learn/a/secure-element-in-trezor-safe-devices
+60. Tangem, "Quantum-resistant transactions" (Quantum Bridge, 2026-12-10). https://tangem.com/en-GB/blog/post/quantum-resistant-transactions/
+61. nconsigny/lean-sphincs-HW-PoC (leanSPHINCS app for Ledger Nano S Plus; timings modelled; 36-byte key, 5,826-byte signature profile). https://github.com/nconsigny/lean-sphincs-HW-PoC
+62. ethlabs-org/PQAI-Accounts (ERC-4337 leanSPHINCS accounts; frame behaviour emulated). https://github.com/ethlabs-org/PQAI-Accounts
+63. MetaMask on X, post-quantum program announcement (2026-12-11; read via coverage; secondary). https://x.com/MetaMask/status/2131426376431677508
+64. Daisugi devnet site (daisugi-devnet-0: RPC, faucet, explorer). https://daisugi.fyi
+65. ethPandaOps, hegota-devnet-0 specification. https://notes.ethereum.org/@ethpandaops/hegota-devnet-0
+66. ethpandaops/hegota-devnets repository. https://github.com/ethpandaops/hegota-devnets
+67. Ethereum Foundation blog, PQAI update (2026-12-08). https://blog.ethereum.org/2026/12/08/pqai-2
+68. ethpandaops/frames-devnets repository. https://github.com/ethpandaops/frames-devnets
+69. ethPandaOps, pq-devnet-1 specification. https://notes.ethereum.org/@ethpandaops/pq-devnet-1
+70. Silence Laboratories docs, ML-DSA signing cookbook (Base Sepolia). https://docs.silencelaboratories.com/silent-network/cookbook/cookbook/mldsa-signing

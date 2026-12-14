@@ -4,6 +4,8 @@
 
 As of: 2026-12-12
 
+> **Update, 14 December 2026.** Statuses were revised with new research (sources 90–115): an Unknown status was added, Not possible is kept for hard limits, and MPC is grouped by vendor. Where the tables below differ, the page built from `build/data.py` is current.
+
 ## Scope and method
 
 This table covers wholesale and institutional signing infrastructure: custody and wallet-infrastructure providers, HSM vendors, hyperscaler key services and confidential computing, and MPC vendors and research. It asks one question per product: could it produce a leanSPHINCS signature for an EIP-8141 frame transaction (type 0x06) on an account whose ECDSA key has been switched off with EIP-7851 [1][2]?
@@ -236,3 +238,29 @@ None of these providers ships leanSPHINCS. "P-256" refers to signing with P-256 
 87. KuCoin News, banking consortium tests MPC with lattice crypto on NEAR testnet (Safeheron, 2026-08; secondary). https://www.kucoin.com/news/flash/banking-consortium-tests-mpc-with-lattice-based-crypto-on-near-s-quantum-resistant-testnet
 88. ZKNOX, ETHFALCON repository. https://github.com/ZKNoxHQ/ETHFALCON
 89. AWS Web3 blog, Turnkey key management on AWS Nitro Enclaves. https://aws.amazon.com/blogs/web3/building-secure-verifiable-blockchain-key-management-on-aws-nitro-enclaves-at-turnkey
+90. Dfns Labs, research page (threshold ML-DSA with Télécom Paris; threshold SLH-DSA and Falcon named as open problems). https://www.dfns.co/labs
+91. Dfns docs, HSM deployment model (Thales Luna, Securosys Primus, IBM; seen via search). https://docs.dfns.co/advanced/deployment-models/hsm
+92. Ripple docs, Ripple Custody key management planning and KMS integration (HSM or MPC vaults; seen via search). https://docs.ripple.com/products/custody/deployment/planning/key-management ; https://docs.ripple.com/products/custody/deployment/integrate-kms/overview
+93. Turnkey, "Quantum computing and Bitcoin security" (2026-12-10). https://www.turnkey.com/blog/quantum-computing-bitcoin-security
+94. Silence Laboratories, "Decentralized signing for hash-based signatures" (2026-11-27; FXMSS demo). https://silencelaboratories.com/blog/decentralized-signing-for-hash-based-signatures
+95. Project Eleven, "Introducing Strongpoint MPC" (2026-11-12; primary not retrievable, claim seen through coverage; secondary). https://www.projecteleven.com/blog/introducing-strongpoint-mpc-post-quantum-mpc-without-the-compromises
+96. Responsible Fintech Institute, cross-regional post-quantum pilot with banks and regulators (Safeheron, NEAR testnet, 2026-08-23; secondary). https://responsiblefintech.org/consortium-launches-cross-regional-pilot-on-post-quantum-security-with-participation-from-banks-and-regulatory-stakeholders/
+97. Blockdaemon Builder Vault docs, cryptographic operations. https://builder-vault-tsm.docs.blockdaemon.com/docs/cryptographic-operations
+98. ethresear.ch, "Distributed validator middlewares and post-quantum signatures" (2026-12-10; threshold leanXMSS with PRAWNS). https://ethresear.ch/t/distributed-validator-middlewares-and-post-quantum-signatures/26391
+99. Porechna, "The Native-Signature Boundary in Post-Quantum Distributed Authorization", arXiv 2609.03547 (2026-09-03). https://arxiv.org/abs/2609.03547
+100. "Triptych" threshold ML-DSA, ePrint 2026/3084 (secondary; abstract via search). https://eprint.iacr.org/2026/3084
+101. "Dealing Haystack", ePrint 2026/1804 (secondary; abstract via search). https://eprint.iacr.org/2026/1804
+102. AWS CloudHSM User Guide, PKCS#11 key types (ML-DSA). https://docs.aws.amazon.com/cloudhsm/latest/userguide/pkcs11-key-types.html
+103. AWS CloudHSM User Guide, PKCS#11 mechanisms (ML-DSA in FIPS mode on hsm2m.medium from 2026-09-01). https://docs.aws.amazon.com/cloudhsm/latest/userguide/pkcs11-mechanisms.html
+104. Google Cloud blog, "PQC in plaintext: Google Cloud's post-quantum cryptography roadmap" (2026-08-12). https://cloud.google.com/blog/products/identity-security/pqc-in-plaintext-google-clouds-post-quantum-cryptography-roadmap
+105. Microsoft Learn, Managed HSM keys (updated 2026-06-12). https://learn.microsoft.com/en-us/azure/key-vault/managed-hsm/about-keys
+106. Microsoft Learn, Azure Cloud HSM supported algorithms. https://learn.microsoft.com/en-us/azure/cloud-hsm/supported-algorithms
+107. Entrust nShield docs, Security World release notes (v13.9.9, 2026-11-09; ML-DSA and SLH-DSA in firmware 13.8 and later). https://nshielddocs.entrust.com/security-world-docs/release-notes/release-notes.html
+108. Thales, Luna 8 announcement (2026-08-04). https://cpl.thalesgroup.com/about-us/newsroom/luna-8-thales-builds-cryptographic-security-ai-pqc-age
+109. IBM docs, CCA User Defined Extensions (UDX). https://www.ibm.com/docs/ja/SSLTBW_2.2.0/com.ibm.zos.v2r2.csfb300/udx.htm
+110. Futurex, custom development services. https://futurex.com/services/custom-development
+111. Paxos newsroom, Paxos acquires Fordefi (2025-11-25). https://www.paxos.com/newsroom/paxos-acquires-fordefi-to-build-the-custody-infrastructure-layer-to-power-the-on-chain-economy
+112. The Block, Standard Chartered signs definitive agreements to acquire Zodia Custody (2026-10-21; secondary); Standard Chartered press release. https://theblock.co/news/business/2026-10-21-standard-chartered-signs-definitive-agreements-to-acquire-zodia-custody-421535 ; https://www.sc.com/en/press-release/standard-chartered-to-acquire-zodia-custodys-custody-business/
+113. Dfns, "Announcing Zodia Custody" (Zodia on Dfns with air-gapped HSMs). https://dfns.co/article/announcing-zodia-custody
+114. Copper, Vaults (2-of-3 MPC). https://copper.co/solutions/hold/vaults
+115. Gemini, "A Security Manifesto for the Post-Quantum Era" (2026-12-04 per search; article body not retrieved; secondary). https://www.gemini.com/blog/a-security-manifesto-for-the-post-quantum-era
