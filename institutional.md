@@ -264,3 +264,11 @@ None of these providers ships leanSPHINCS. "P-256" refers to signing with P-256 
 113. Dfns, "Announcing Zodia Custody" (Zodia on Dfns with air-gapped HSMs). https://dfns.co/article/announcing-zodia-custody
 114. Copper, Vaults (2-of-3 MPC). https://copper.co/solutions/hold/vaults
 115. Gemini, "A Security Manifesto for the Post-Quantum Era" (2026-12-04 per search; article body not retrieved; secondary). https://www.gemini.com/blog/a-security-manifesto-for-the-post-quantum-era
+116. BNY Mellon press release, new digital asset custody platform with Fireblocks and Chainalysis (2022-10-11; older). https://www.bny.com/corporate/global/en/about-us/newsroom/press-release/bny-mellon-launches-new-digital-asset-custody-platform-130305.html
+117. Taurus, State Street agreement with Taurus, including Taurus-PROTECT (2024-08-20; older). https://www.taurushq.com/blog/state-street-announces-agreement-with-taurus-to-deliver-full-service-digital-platform-for-institutional-investors/
+118. State Street, Digital Digest November 2026: post-quantum (with the Taurus CTO). https://www.statestreet.com/hk/en/insights/digital-digest-november-2026-post-quantum
+119. Fidelity Digital Assets, trading and custody. https://fidelitydigitalassets.com/trading-custody
+120. Fortanix DSM, algorithm support (updated 2026-11-24); release notes 4.33 (2024-10-07) and 4.37 (2025-03-28). https://support.fortanix.com/docs/dsm-algorithm-support ; https://support.fortanix.com/docs/4-33-october-07-2024 ; https://support.fortanix.com/docs/4-37-march-28-2025
+121. Fortanix DSM, plugin API (plugin code runs inside the SGX enclave; Lua 5.3). https://support.fortanix.com/apidocs/create-a-new-plugin ; https://support.fortanix.com/docs/fortanix-dsm-plugins-getting-started
+122. Oracle Cloud Infrastructure, Key Management overview; Vault release notes. https://docs.oracle.com/en-us/iaas/Content/KeyManagement/Concepts/keyoverview.htm ; https://docs.oracle.com/iaas/releasenotes/services/vault
+123. Nitrokey HSM 2 FAQ; Nitrokey support forum on firmware updates and custom applets (2020-05-07; older). https://docs.nitrokey.com/hsm/faq ; https://support.nitrokey.com/t/nitrokey-hsm2-firmware-update-and-customization-for-own-solution/2374
