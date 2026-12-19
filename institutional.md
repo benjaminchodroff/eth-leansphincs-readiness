@@ -4,6 +4,8 @@
 
 As of: 2026-12-12
 
+> **Update, 19 December 2026.** Added layer 2 networks (section 6) and centralized exchanges (section 7). Not possible now needs the vendor's own documented statement; Qredo moves to Not implemented, with a note that it is likely not possible.
+>
 > **Update, 14 December 2026.** Statuses were revised with new research (sources 90–115): an Unknown status was added, Not possible is kept for hard limits, and MPC is grouped by vendor. Where the tables below differ, the page built from `build/data.py` is current.
 
 ## Scope and method
@@ -18,7 +20,7 @@ Signer requirements used in this review:
 - Deterministic key derivation from a seed.
 - Keccak-256 based, so it is not one of the FIPS 205 SLH-DSA parameter sets. An HSM that ships SLH-DSA does not, by that fact, support leanSPHINCS.
 
-Note on the specification: these parameters are what the hegota-devnet-0 client (`ethpandaops/geth:hegota-devnet-0`) verifies at `LEANSPHINCS_VERIFIER`, matching leanVM commit `f26be5b1`; this was confirmed first hand by migrating accounts and sending leanSPHINCS-signed transactions on a local devnet (December 2026). They also match public reporting of the Ethereum Foundation specification (stateless, derived from SLH-DSA, WOTS+C, Keccak-256, 32-byte public key, 7,740-byte signature) [4]. The live EIP-8141 draft text fetched on 2026-12-12 uses a different encoding. Its verifier table lists two protocol verifiers, `SECP256K1_VERIFIER` and `LEANSPHINCS_VERIFIER`. The leanSPHINCS entry is a 36-byte public key plus a 5,646-byte signature, with per-key limits of 340,000 (standard profile) or 32,610,000 (automated profile) signatures and verification at a constant 830 Keccak-f[1600] permutations. A `P256_VERIFIER` is named in one passage but is not in the verifier table [1]. EIP-8288 (draft, June 2026) adds a leanSPHINCS dependency-verification mode for STARK aggregation [3]. The parameters are still moving. The conclusions below do not depend on the exact parameter set: any variant needs hundreds of thousands of secret-dependent Keccak calls inside the signer's security boundary.
+Note on the specification: these parameters are what the hegota-devnet-0 client (`ethpandaops/geth:hegota-devnet-0`) verified at `LEANSPHINCS_VERIFIER` until 14 December 2026, matching leanVM commit `f26be5b1`, and what the Daisugi devnet still uses; this was confirmed first hand by migrating accounts and sending leanSPHINCS-signed transactions on a local devnet (December 2026). From geth commit `8baec94` (14 December) hegota-devnet-0 verifies the EIP-8141 profile described below, and that devnet is now public, so it is the place to test. They also match public reporting of the Ethereum Foundation specification (stateless, derived from SLH-DSA, WOTS+C, Keccak-256, 32-byte public key, 7,740-byte signature) [4]. The live EIP-8141 draft text fetched on 2026-12-12 uses a different encoding. Its verifier table lists two protocol verifiers, `SECP256K1_VERIFIER` and `LEANSPHINCS_VERIFIER`. The leanSPHINCS entry is a 36-byte public key plus a 5,646-byte signature, with per-key limits of 340,000 (standard profile) or 32,610,000 (automated profile) signatures and verification at a constant 830 Keccak-f[1600] permutations. A `P256_VERIFIER` is named in one passage but is not in the verifier table [1]. EIP-8288 (draft, June 2026) adds a leanSPHINCS dependency-verification mode for STARK aggregation [3]. The parameters are still moving. The conclusions below do not depend on the exact parameter set: any variant needs hundreds of thousands of secret-dependent Keccak calls inside the signer's security boundary.
 
 Sources and limits:
 
@@ -62,7 +64,7 @@ None of these providers ships leanSPHINCS. "P-256" refers to signing with P-256 
 | Ripple Custody (Metaco) | Software platform on customer HSMs (Thales, Securosys and others) [25] | None found for custody | Via HSM vendor | Via HSM vendor | XRPL PQ roadmap to 2028, with a prototype PQ custody wallet built with Project Eleven [24] | Via HSM | Wrapper only | Inherits HSM capability; no custody-level PQ signing announced |
 | Hex Trust | Securosys Primus X200 HSMs [26]; IBM LinuxONE and Hyper Protect Virtual Servers [27] | No public PQ statement found | Hyper Protect Virtual Servers can host its own code [27] | Securosys lists Keccak [65] | None found | Via HSM | Custom code possible (vendor only) | IBM secure-execution enclaves allow in-house signer code |
 | Paxos | Not public | Reports say quantum-resistant HTTPS and API signatures; PQC migration target moved to H1 2027 (secondary) [19] | Not known | Not known | No chain-signing detail [19] | Not known | Wrapper only | No chain-signing PQ detail |
-| Gemini Custody | Moved to MPC (Oct 2026) [18] | None found | No | Not stated | None found [18] | Not stated | Wrapper only | MPC-only; a Dec 2026 "post-quantum manifesto" post could not be retrieved |
+| Gemini Custody | Moved to MPC (Oct 2026) [18] | None found | No | Not stated | None found [18] | Not stated | Wrapper only | MPC-only; its CISO's post-quantum manifesto (2026-12-11) covers fresh addresses on UTXO chains, not Ethereum [152] |
 | Safe (multisig infrastructure) | Smart-contract account; owners can be EOAs, ERC-1271 contracts or P-256 passkey signers [32] | None as a Safe module (no Safe-specific PQ module found); third-party PQ verifiers exist (ZKNOX ETHFALCON, ETHDILITHIUM) [88] | Yes: arbitrary verifier contracts as owners | Keccak-256 native in EVM | None found | Yes: WebAuthn/P-256 signer, RIP-7212 precompile where available [32] | Wrapper only (on-chain) | Can require a leanSPHINCS signature plus other owners in one policy; does not hold keys. Under EIP-8141, similar logic can live in VERIFY frames [1] |
 
 ## 2. HSM vendors
@@ -126,6 +128,27 @@ None of these providers ships leanSPHINCS. "P-256" refers to signing with P-256 
   4. **Threshold authorization layers.** Separate quorum approval from the chain signature [48]. This needs programmable verification on the asset path, which EIP-8141 provides [1].
 - **Lattice threshold schemes are not a substitute** unless Ethereum adds an ML-DSA or Falcon verifier to EIP-8141 or the account uses a contract verifier for them (for example ZKNOX ETHFALCON, at about 1.4M gas for the EVM-friendly variant [88]).
 
+## 6. Layer 2 networks
+
+The five largest Ethereum layer 2s on ETHBEAT (formerly L2BEAT) by total value secured on 2026-12-19 [125]: Base, Arbitrum One, Polygon PoS, Robinhood Chain and OP Mainnet. Hyperliquid, which ETHBEAT lists as a layer 3, is not counted. ETHBEAT's PQAI dashboard already maps each network's quantum-vulnerable contracts and signers (ECDSA multisigs, KZG, BN254, P-384) and its migration path [124]; this section covers what the operators have said.
+
+- **Four of the five published a post-quantum plan in December 2026.** Base on 2026-12-04 [126], Arbitrum on 2026-12-17 after an Offchain Labs statement on 2026-12-04 [129][130], Polygon on 2026-12-03 [131] and OP on 2026-12-16 [134]. Robinhood Chain has published nothing found [132].
+- **Arbitrum is the only one committed to EIP-8141.** Frame transactions arrive in an ArbOS upgrade subject to DAO approval, with leanSPHINCS as the leading candidate and a registration window before ECDSA is switched off [130]. OP supports leanSPHINCS and says it will adopt Ethereum's PQ account upgrades as they ship, without naming EIP-8141 [134].
+- **Base and Polygon start from NIST schemes.** Base targets native verification of NIST-standardized signatures in Q1 2027 on its own EIP-8130 account abstraction [126][128]. Polygon runs ML-DSA-65 verification on devnet, with SLH-DSA next [131]. Neither is leanSPHINCS, so an account key made for Ethereum's EIP-8141 would not carry over without a second verifier.
+- **None follows Ethereum upgrades automatically.** Each adopts a chosen subset of L1 EIPs through its own governance [130][131][134][135]. A leanSPHINCS account on Ethereum does not, by itself, work on any of these networks.
+- **Operator keys are the larger near-term exposure.** ETHBEAT counts 74.2% of the affected contracts and signers it tracks as multisig signers or permissioned EOAs [124]. Arbitrum and OP describe moving council or sequencer signing to PQ keys; none of the five yet covers every operator key, proof system and bridge [126][130][134].
+
+## 7. Centralized exchanges
+
+Ten major exchanges, ordered by the ETH each holds where a figure is published. Seven are the largest in DefiLlama's data from the wallets exchanges publish, as of 2026-12-19 (ETH plus WETH, liquid staking tokens excluded): Binance, OKX, Robinhood, Bitfinex, Bybit, Bitstamp and Gate [136]. Three publish no wallet list and are added from their own disclosures: Coinbase, 19.8 million ETH on platform company-wide including custody (10-Q, 2026-09-30) [157]; Upbit, 2.33 million ETH held for users (BDO audit, 2026-12-01) [160]; and Kraken, which publishes only a reserve ratio [163]. The figures come from different methods and dates, so the order is indicative. Robinhood also owns Bitstamp. Gemini, Bitget and KuCoin were also researched (notes at the end of this section).
+
+- **Exchange plans protect their own cold wallets first.** Binance, Bybit, Upbit, Coinbase (reported) and Gate (by its CEO) describe moving funds to addresses whose public keys have never been revealed [137][147][159][158][151]. On Ethereum this lasts only until an address sends a transaction, so it delays exposure rather than removing it. Upbit's plan covers bitcoin only [159]. Binance, OKX, Bybit and Upbit add ML-KEM or ML-DSA for connections and internal key management [138][141][147][159].
+- **Two exchanges fund post-quantum work.** Binance has a support program of at least US$10 M, open to Ethereum contributors [137]; OKX is prepared to commit US$10 M or more to an industry initiative [141].
+- **None mentions EIP-8141 for its deposit systems.** OKX cites EIP-8141 only for its X Layer chain [142]. After migration a user's account has contract code and sends type-6 transactions, so whether an exchange credits deposits from it is the practical question.
+- **Smart-account deposits are uneven today.** Bybit documents automatic crediting of ETH sent through a smart contract [148], and Coinbase reportedly credits it normally [158]. Gate's 2020 guide supports ETH contract transfers [150]. Bitfinex reportedly does not support transactions generated from smart contracts [146]. Upbit cannot return deposits sent from a contract address [161]. Robinhood supports ETH withdrawals to contract addresses [144]. Frame transactions are a new transaction type, so even exchanges that credit contract deposits would need to recognise them.
+- **Disclosure is falling, not rising.** OKX no longer discloses public keys and address signatures in its proof of reserves [143]; Bitfinex's published address list dates from 2022 [146].
+- **Also researched, outside the ten.** Gemini's CISO published a post-quantum manifesto on 2026-12-11 covering fresh addresses on UTXO chains, not Ethereum [152]. Bitget reportedly announced a research lab and a roadmap in December 2026, with PQ encryption of MPC key shards by end of 2027 (site not retrievable) [154]. KuCoin ran a PQ key exchange proof of concept in December 2025 and credits ETH from smart contracts normally [155][156].
+
 ## Key findings
 
 1. No institutional custodian, HSM or cloud KMS ships leanSPHINCS signing. It is a Keccak-based variant, and none of the shipped SLH-DSA implementations (Entrust, Securosys, Google Cloud KMS software level) can produce it as is [56][63][79].
@@ -136,7 +159,7 @@ None of these providers ships leanSPHINCS. "P-256" refers to signing with P-256 
 6. Google Cloud KMS offers PQ signatures only at the software protection level [79]. Azure Key Vault has no PQ signing key type [81]. AWS KMS and CloudHSM have ML-DSA only [74][76].
 7. Threshold signing for SPHINCS-type schemes is an open research problem with a proven efficiency barrier [44]. The best two-party result is about 1-2 seconds with GPUs and stateful trade-offs [45]. The practical institutional answers are multisig of PQ keys in EIP-8141 VERIFY frames, or seed sharing with rebuilding inside an enclave or HSM.
 8. P-256 is available almost everywhere: all HSMs, AWS KMS, Google KMS and Cloud HSM, Azure Key Vault, and Safe passkey signers [32][75][79][81]. It is not post-quantum, and the current EIP-8141 draft names `P256_VERIFIER` without listing it in its verifier table [1].
-9. The leanSPHINCS parameters in the live EIP-8141 draft (36-byte public key, 5,646-byte signature, 340,000 or 32,610,000 signature cap) differ from the 7,740-byte, 32-byte-key, 2^30-cap profile used by the hegota-devnet-0 client [1][4]. Vendor conclusions do not change, but reference tables should state which parameter set they assume.
+9. The leanSPHINCS parameters in the live EIP-8141 draft (36-byte public key, 5,646-byte signature, 340,000 or 32,610,000 signature cap) differ from the 7,740-byte, 32-byte-key, 2^30-cap profile used by the Daisugi devnet and by the hegota-devnet-0 client before 14 December 2026 [1][4]; hegota-devnet-0 now verifies the EIP-8141 profile. Vendor conclusions do not change, but reference tables should state which parameter set they assume.
 
 ## Claims not verified
 
@@ -144,7 +167,7 @@ None of these providers ships leanSPHINCS. "P-256" refers to signing with P-256 
 - Fireblocks P-256 support; Turnkey P-256 wallet keys; Privy's enclave platform (the docs do not name it).
 - Completion of FIPS 140-3 validation for the PQ firmware of Entrust nShield 5, Thales Luna 7.9 (Network and PCIe), AWS CloudHSM, Marvell LS2 and IBM CEX8S.
 - Keccak or SHA-3 availability on Utimaco, Marvell, YubiHSM, Crypto4A and Futurex.
-- Silence Labs' "SPHINCS for design partners" claim; Project Eleven's Strongpoint MPC scheme list (primary blog not retrievable); Paxos timeline (secondary only); Gemini's December 2026 post-quantum post (not retrievable); Zodia's architecture.
+- Silence Labs' "SPHINCS for design partners" claim; Project Eleven's Strongpoint MPC scheme list (primary blog not retrievable); Paxos timeline (secondary only); Zodia's architecture.
 - Coinbase blog of 2026-10-13: content taken from coverage, not read directly.
 
 ## Sources
@@ -263,7 +286,7 @@ None of these providers ships leanSPHINCS. "P-256" refers to signing with P-256 
 112. The Block, Standard Chartered signs definitive agreements to acquire Zodia Custody (2026-10-21; secondary); Standard Chartered press release. https://theblock.co/news/business/2026-10-21-standard-chartered-signs-definitive-agreements-to-acquire-zodia-custody-421535 ; https://www.sc.com/en/press-release/standard-chartered-to-acquire-zodia-custodys-custody-business/
 113. Dfns, "Announcing Zodia Custody" (Zodia on Dfns with air-gapped HSMs). https://dfns.co/article/announcing-zodia-custody
 114. Copper, Vaults (2-of-3 MPC). https://copper.co/solutions/hold/vaults
-115. Gemini, "A Security Manifesto for the Post-Quantum Era" (2026-12-04 per search; article body not retrieved; secondary). https://www.gemini.com/blog/a-security-manifesto-for-the-post-quantum-era
+115. Gemini, "A Security Manifesto for the Post-Quantum Era" (2026-12-11; read in full, see 152). https://www.gemini.com/blog/a-security-manifesto-for-the-post-quantum-era
 116. BNY Mellon press release, new digital asset custody platform with Fireblocks and Chainalysis (2022-10-11; older). https://www.bny.com/corporate/global/en/about-us/newsroom/press-release/bny-mellon-launches-new-digital-asset-custody-platform-130305.html
 117. Taurus, State Street agreement with Taurus, including Taurus-PROTECT (2024-08-20; older). https://www.taurushq.com/blog/state-street-announces-agreement-with-taurus-to-deliver-full-service-digital-platform-for-institutional-investors/
 118. State Street, Digital Digest November 2026: post-quantum (with the Taurus CTO). https://www.statestreet.com/hk/en/insights/digital-digest-november-2026-post-quantum
@@ -272,3 +295,43 @@ None of these providers ships leanSPHINCS. "P-256" refers to signing with P-256 
 121. Fortanix DSM, plugin API (plugin code runs inside the SGX enclave; Lua 5.3). https://support.fortanix.com/apidocs/create-a-new-plugin ; https://support.fortanix.com/docs/fortanix-dsm-plugins-getting-started
 122. Oracle Cloud Infrastructure, Key Management overview; Vault release notes. https://docs.oracle.com/en-us/iaas/Content/KeyManagement/Concepts/keyoverview.htm ; https://docs.oracle.com/iaas/releasenotes/services/vault
 123. Nitrokey HSM 2 FAQ; Nitrokey support forum on firmware updates and custom applets (2020-05-07; older). https://docs.nitrokey.com/hsm/faq ; https://support.nitrokey.com/t/nitrokey-hsm2-firmware-update-and-customization-for-own-solution/2374
+124. ETHBEAT (formerly L2BEAT), PQAI dashboard: projects and contracts relying on quantum-vulnerable cryptography, migration paths (synced 2026-12-19). https://ethbeat.org/pqai
+125. ETHBEAT API, projects and total value secured (2026-12-19, 08:00 UTC). https://api.ethbeat.org/v1/projects
+126. Base, post-quantum roadmap (2026-12-04). https://www.base.org/blog/post-quantum-roadmap
+127. Base, Post-Quantum Working Group (2026-12-17). https://www.base.org/blog/post-quantum-working-group
+128. Base, native account abstraction (blog 2026-07-17; docs). https://www.base.org/blog/native-account-abstraction ; https://docs.base.org/base-chain/network-information/native-account-abstraction
+129. Offchain Labs, post-quantum cryptography statement (2026-12-04). https://www.offchain.io/blog/news/Post-Quantum-Cryptography
+130. Arbitrum, post-quantum roadmap for 2027 (2026-12-17). https://blog.arbitrum.io/post-quantum-roadmap-2027/
+131. Polygon, post-quantum readiness (2026-12-03); Bor pull request 2516 (draft). https://polygon.technology/blog/polygon-post-quantum-readiness ; https://github.com/0xPolygon/bor/pull/2516
+132. Robinhood Chain documentation: governance, account abstraction, notices and upgrades. https://docs.robinhood.com/chain/governance ; https://docs.robinhood.com/chain/account-abstraction ; https://docs.robinhood.com/chain/notices-and-upgrades
+133. Optimism, a post-quantum roadmap for the Superchain (2026-01-14, updated 2026-11-16). https://optimism.io/blog/a-post-quantum-roadmap-for-the-superchain
+134. Optimism, accelerating the post-quantum roadmap for OP Stack chains (2026-12-16). https://optimism.io/blog/accelerating-the-post-quantum-roadmap-for-op-stack-chains
+135. Base, the next chapter for Base Chain (2026-02-18). https://base.org/blog/next-chapter-for-base-chain-1
+136. DefiLlama, CEX transparency data from published exchange wallets (retrieved 2026-12-19). https://defillama.com/cexs ; https://api.llama.fi/cexs
+137. Binance, post-quantum announcement: cold wallets to new addresses, Post-Quantum Support Program (2026-12-05). https://www.binance.com/en/support/announcement/detail/b22b2ee7892c40daa7033f7c9298955a
+138. Binance, post-quantum security roadmap (2026-12-17); post-quantum security hub. https://www.binance.com/en/blog/security/768346706624897972 ; https://www.binance.com/en/post-quantum-security
+139. Binance, security blog on cold storage, multisig and threshold signatures (2025-02-25). https://www.binance.com/en/blog/security/3850349958975611418
+140. Binance, proof of reserves. https://www.binance.com/en/proof-of-reserves
+141. OKX, why the crypto industry needs to prepare for the post-quantum era (2026-12-08). https://www.okx.com/learn/why-the-crypto-industry-needs-to-prepare-for-the-post-quantum-era
+142. OKX, X Layer post-quantum verification on testnet (2026-12-14). https://www.okx.com/learn/x-layer-post-quantum-verifiable
+143. OKX, wallet security; proof of reserves; deposit help (updated 2026-12-16). https://okx.com/wallet-security ; https://www.okx.com/proof-of-reserves ; https://www.okx.com/en-gb/help/why-has-not-my-deposit-been-credited
+144. Robinhood, cryptocurrency security; cryptocurrency wallets (withdrawals to contract addresses). https://robinhood.com/us/en/support/articles/cryptocurrency-security ; https://robinhood.com/us/en/support/articles/cryptocurrency-wallets
+145. Bitfinex, blog on quantum risk (2025-10-31); security policy. https://blog.bitfinex.com/?p=26922 ; https://www.bitfinex.com/security-policy/
+146. Bitfinex, proof of reserves (2022-11-11) and wallet list (last updated 2022-12-12); Ethereum deposits article (not retrievable). https://blog.bitfinex.com/?p=20700 ; https://github.com/bitfinexcom/pub/blob/main/wallets.txt ; https://support.bitfinex.com/hc/en-us/articles/214441685-Ethereum-Deposits
+147. Bybit, initial post-quantum security actions (2026-12-10) and full plan. https://www.bybit.com/en/press/post/bybit-outlines-initial-post-quantum-security-actions-prioritizing-cold-wallet-protection-and-transparency-bb4a3b8fca21454cf58 ; https://www.bybit.com/bycsi-root/common-static/images/5e87e6bc81c1428e8c81c0c98c1fda15_59b7be71a29dc46164704bdd02de87b8.pdf
+148. Bybit, deposit FAQ; withdrawal FAQ; proof of reserves. https://www.bybit.com/en/help-center/article/Bybit-Deposit-FAQ ; https://www.bybit.com/en/help-center/article/FAQ-Crypto-Withdrawal ; https://www.bybit.com/app/user/proof-of-reserve
+149. Bitstamp, what a safe exchange looks like (2022-11-14); proof of reserves (2022-11-18; older). https://blog.bitstamp.net/post/what-does-a-safe-exchange-look-like/ ; https://blog.bitstamp.net/post/proof-of-reserves-and-transparency-the-bitstamp-way/
+150. Gate, security; proof of security; proof of reserves; supported deposit and withdrawal formats (2020-04-06). https://www.gate.com/security ; https://www.gate.com/proof-of-security ; https://www.gate.com/proof-of-reserves ; https://www.gate.com/help/guide/deposit_withdrawa/17396/Supported-or-unsupported-deposit-withdrawal-format
+151. Lin Han (Gate), post on keeping public keys hidden ahead of the post-quantum upgrade (2026-12-07; not retrievable). https://x.com/Han_Gate/status/2129883726968701397
+152. Gemini, a security manifesto for the post-quantum era (Tarik Saleh, 2026-12-11). https://www.gemini.com/blog/a-security-manifesto-for-the-post-quantum-era
+153. Gemini, how Gemini Custody keeps digital assets safe (2025-09-04). https://www.gemini.com/blog/how-gemini-custody-r-keeps-digital-assets-safe-for-institutional-investors
+154. Bitget, post-quantum roadmap (2026-12-14); Quantum-Resilient Research Lab (2026-12-04); deposit support article (all not retrievable; search snippets only). https://www.bitget.com/blog/articles/bitget-unveils-post-quantum-roadmap ; https://www.bitget.com/blog/articles/bitget-quantum-resilient-research-lab ; https://www.bitget.com/support/articles/12560603807342
+155. KuCoin, post-quantum cryptography gateway proof of concept (2025-12-09). https://www.kucoin.com/blog/en-kucoin-releases-post-quantum-cryptography-pqc-gateway-proof-of-concept
+156. KuCoin, does KuCoin support smart contracts (updated 2025-07-30); proof of reserves. https://www.kucoin.com/support/900002909046 ; https://www.kucoin.com/proof-of-reserves
+157. Coinbase, Form 10-Q for the quarter ended 2026-09-30 (filed 2026-10-29): assets on platform include 19.8 million ETH, company-wide including custody. https://www.sec.gov/Archives/edgar/data/1679788/000167978826000122/coin-20260930.htm
+158. Coinbase, product readiness for post-quantum and other cryptography updates (about 2026-12-10); does Coinbase support smart contracts (help centre). Not retrievable; search excerpts only. https://www.coinbase.com/blog/coinbases-product-readiness-for-post-quantum-and-other-cryptography-updates ; https://help.coinbase.com/en/coinbase/trading-and-funding/sending-or-receiving-cryptocurrency/does-coinbase-support-smart-contracts
+159. Upbit, notices on the bitcoin cold wallet move (2026-12-10) and post-quantum security measures (2026-12-16), with its security report (Korean). https://www.upbit.com/service_center/notice?id=1b4b0aa5-1c27-4eaf-92b9-bd349e3b8c38 ; https://www.upbit.com/service_center/notice?id=49d2eda1-50d2-4f87-95ed-eeb4b3405f42 ; https://static.dunamu.com/assets/esg/archive/Upbit_Security_Report_KOR.pdf
+160. Upbit, asset audit by BDO Sunghyun as of 2026-12-01 (report dated 2026-12-16): 2,325,698 ETH in user ledgers, 2,328,226 ETH held. https://static.upbit.com/reports/upbit_asset_report_202612.pdf
+161. Upbit support, return of deposits when the sending address is a contract (updated 2026-12-18; Korean). https://support.upbit.com/hc/ko/articles/11876899172633
+162. Kraken, post on X about preparing for post-quantum cryptography (2026-12-03; not retrievable). https://x.com/krakenfx/status/2128536259115020656
+163. Kraken, security; proof of reserves (snapshot 2026-09-30); simplifying Ethereum ecosystem deposits (updated 2026-12-11). https://www.kraken.com/features/security ; https://www.kraken.com/proof-of-reserves ; https://support.kraken.com/hc/en-us/articles/simplifying-ethereum-ecosystem-based-deposits
